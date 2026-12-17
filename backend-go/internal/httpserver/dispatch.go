@@ -99,6 +99,9 @@ func (q *req) dispatchGet() {
 		q.audit(path, 401)
 		return
 	}
+	if q.bloqueadaPorModo() || q.enlaceGet() {
+		return
+	}
 
 	var body any
 	cfg := api.cfg()
@@ -235,6 +238,9 @@ func (q *req) dispatchPost() {
 		q.audit(path, 401)
 		return
 	}
+	if q.bloqueadaPorModo() {
+		return
+	}
 	if hasPrefixAny(path, confirmRequiredPrefixes...) && !q.confirmed() {
 		q.errResp(428, "X-Confirm: true header required for this action")
 		q.audit(path, 428)
@@ -245,7 +251,7 @@ func (q *req) dispatchPost() {
 		q.inputMouseStream()
 		return
 	}
-	if path != "/api/v1/files/upload" {
+	if path != "/api/v1/files/upload" && path != "/api/v1/enlace/subir" {
 		declared := int64(0)
 		if v, ok := py.ParseInt(q.r.Header.Get("Content-Length")); ok {
 			declared = int64(v)
@@ -262,6 +268,10 @@ func (q *req) dispatchPost() {
 			q.audit(path, 413)
 			return
 		}
+	}
+
+	if q.enlacePost() {
+		return
 	}
 
 	cfg := api.cfg()
@@ -741,6 +751,16 @@ func (q *req) streamEvents() {
 			))
 		}
 	}()
+
+	// Replay del Enlace: avisos sin ack, archivos sin bajar y el estado de la
+	// música, para que nada se pierda si el celu estuvo desconectado.
+	if e := q.enl(); e != nil {
+		for _, ev := range append(e.Replay(), e.MediaReplay()...) {
+			if !write(ev.Tipo, ev.Data) {
+				return
+			}
+		}
+	}
 
 	ctx := q.r.Context()
 	lastBeat := time.Now()

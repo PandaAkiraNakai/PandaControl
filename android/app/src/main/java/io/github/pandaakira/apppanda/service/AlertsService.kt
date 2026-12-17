@@ -24,6 +24,8 @@ import io.github.pandaakira.apppanda.R
 import io.github.pandaakira.apppanda.data.NotifCategory
 import io.github.pandaakira.apppanda.data.SudoPending
 import io.github.pandaakira.apppanda.data.models.SseEvent
+import io.github.pandaakira.apppanda.enlace.EnlaceServicio
+import io.github.pandaakira.apppanda.enlace.PortapapelesActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -69,6 +71,7 @@ class AlertsService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var collectorJob: Job? = null
+    private var enlace: EnlaceServicio? = null
 
     /** Claves de solicitudes sudo ya notificadas (orden de llegada). */
     private val announcedSudo = LinkedHashSet<String>()
@@ -114,7 +117,13 @@ class AlertsService : Service() {
                 // Sudo de todos los PCs, no solo del activo: si no, un sudo del
                 // laptop con la torre seleccionada nunca llegaba.
                 launch { app.repository.sudoRequests.collect { req -> handleSudoRequest(req) } }
+                // Enlace (reemplazo de KDE Connect): eventos de TODOS los PCs.
+                launch { app.repository.enlaceEvents.collect { pe -> enlace?.manejar(pe) } }
             }
+            val e = EnlaceServicio(this, scope)
+            enlace = e
+            app.enlaceServicio = e
+            e.start()
             // Mantiene el filtro de categorías al día sin releer DataStore por
             // cada evento.
             scope.launch {
@@ -124,6 +133,9 @@ class AlertsService : Service() {
     }
 
     override fun onDestroy() {
+        enlace?.stop()
+        (applicationContext as PandaApp).enlaceServicio = null
+        enlace = null
         collectorJob?.cancel()
         scope.cancel()
         super.onDestroy()
@@ -180,8 +192,15 @@ class AlertsService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_SERVICE)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("Panda Control")
-            .setContentText("Escuchando tus PCs")
+            .setContentText("Enlazado con tus PCs")
             .setOngoing(true)
+            .addAction(
+                0, "Enviar portapapeles",
+                PendingIntent.getActivity(
+                    this, 7, PortapapelesActivity.intent(this, forzar = true),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
             .setSilent(true)
             .setContentIntent(openAppPendingIntent())
             .setPriority(NotificationCompat.PRIORITY_LOW)

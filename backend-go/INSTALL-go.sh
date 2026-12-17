@@ -29,7 +29,7 @@ PY_DIR="$(cd "$SRC_DIR/../backend" && pwd)"
 DIST="$SRC_DIR/dist"
 BIN_DIR=/usr/local/bin
 BACKUP_ROOT=/usr/local/lib/apppanda-backend
-BINARIES=(apppanda-backend sudo-app-askpass apppanda-desbloqueo)
+BINARIES=(apppanda-backend sudo-app-askpass apppanda-desbloqueo panda)
 
 # ─── Rollback ────────────────────────────────────────────────────────────────
 if [ "${1:-}" = "--revertir" ]; then

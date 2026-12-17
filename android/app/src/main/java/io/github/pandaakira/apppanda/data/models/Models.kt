@@ -488,6 +488,58 @@ data class SseEvent(
     val prompt: String? = null,
     val command: String? = null,
     @SerialName("timeout_s") val timeoutS: Int? = null,
+    // Enlace: aviso / portapapeles / archivo / media_estado
+    val id: String? = null,
+    val body: String? = null,
+    val text: String? = null,
+    val name: String? = null,
+    val size: Long? = null,
+    val mime: String? = null,
+    val player: String? = null,
+    val status: String? = null,
+    val artist: String? = null,
+    val album: String? = null,
+    @SerialName("art_url") val artUrl: String? = null,
+    @SerialName("length_ms") val lengthMs: Long? = null,
+)
+
+// ─── Enlace (reemplazo de KDE Connect) ───────────────────────────────────────
+
+@Serializable
+data class EnlaceNotif(
+    val key: String,
+    val app: String,
+    @SerialName("package") val pkg: String,
+    val title: String,
+    val text: String,
+    val icon: String = "",
+)
+
+@Serializable
+data class EnlaceClave(val key: String)
+
+@Serializable
+data class EnlaceTexto(val text: String)
+
+@Serializable
+data class EnlaceUrl(val url: String)
+
+@Serializable
+data class EnlaceEstado(
+    val name: String,
+    val battery: Int?,
+    val charging: Boolean,
+    val ips: List<String>,
+)
+
+@Serializable
+data class EnlaceLlamada(val state: String)
+
+@Serializable
+data class EnlaceSubida(
+    val result: String = "",
+    val path: String? = null,
+    val error: String? = null,
 )
 
 // ─── Memorias (visor de solo lectura de la base del CLI `mem`) ───────────────

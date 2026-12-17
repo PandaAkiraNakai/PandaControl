@@ -21,8 +21,8 @@ android {
         applicationId = "io.github.pandaakira.apppanda"
         minSdk = 26
         targetSdk = 35
-        versionCode = 65
-        versionName = "3.10"
+        versionCode = 66
+        versionName = "4.0"
     }
 
     signingConfigs {

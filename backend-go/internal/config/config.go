@@ -427,6 +427,14 @@ func ApplyDefaults(cfg *Map) {
 	cal := cfg.Section("calendario")
 	cal.SetDefault("enabled", true)
 	cal.SetDefault("db_path", "/var/lib/apppanda-backend/calendario.db")
+	cfg.Section("modo").SetDefault("enlace", false)
+	enl := cfg.Section("enlace")
+	enl.SetDefault("enabled", true)
+	enl.SetDefault("notificaciones", true)
+	enl.SetDefault("portapapeles", true)
+	enl.SetDefault("cache_dir", "/var/lib/apppanda-backend/enlace")
+	enl.SetDefault("descargas", "~/Descargas")
+	enl.SetDefault("max_subida_mb", int64(2048))
 }
 
 // GetOr es dict.get(k, def).

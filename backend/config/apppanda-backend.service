@@ -35,6 +35,10 @@ ProtectSystem=strict
 ProtectHome=no
 ReadOnlyPaths=/etc/apppanda-backend
 ReadWritePaths=/var/lib/apppanda-backend /var/log/apppanda-backend
+# Socket local del Enlace (/run/apppanda/enlace.sock) que usan `panda` y
+# `avisar`; systemd lo crea y lo borra con el servicio.
+RuntimeDirectory=apppanda
+RuntimeDirectoryMode=0755
 PrivateTmp=yes
 NoNewPrivileges=yes
 LockPersonality=yes

@@ -59,6 +59,15 @@ data class SelectedTheme(
 
 class Settings(private val context: Context) {
 
+    companion object {
+        /** Excluidas de fábrica: apps cuyas notificaciones no aportan en el PC
+         *  (el propio sistema, la tienda, el teclado). */
+        val DEFAULT_EXCLUIDAS = setOf(
+            "android", "com.android.systemui", "com.android.vending",
+            "com.google.android.gms", "com.hihonor.android.launcher",
+        )
+    }
+
     private val pjson = Json { ignoreUnknownKeys = true; isLenient = true }
     private val profileListSerializer = ListSerializer(Profile.serializer())
 
@@ -77,6 +86,11 @@ class Settings(private val context: Context) {
         // Tema visual seleccionado: nombre para mostrar + spec completa.
         val THEME_NAME = stringPreferencesKey("theme_name")
         val THEME_SPEC = stringPreferencesKey("theme_spec")
+        // Enlace (reemplazo de KDE Connect).
+        val ENLACE_NOTIFS = booleanPreferencesKey("enlace_notifs")
+        val ENLACE_EXCLUIDAS = stringSetPreferencesKey("enlace_excluidas")
+        val ENLACE_CLIP = booleanPreferencesKey("enlace_clip_auto")
+        val ENLACE_LLAMADAS = booleanPreferencesKey("enlace_llamadas")
     }
 
     // El token de cada perfil se cifra/descifra acá, en el borde con el JSON
@@ -232,6 +246,42 @@ class Settings(private val context: Context) {
                 prefs[Keys.ACTIVE_PROFILE] = p.id
             }
             prefs[Keys.PROFILES] = encodeProfiles(list)
+        }
+    }
+
+    // ─── Enlace ────────────────────────────────────────────────────────────
+
+    /** Reenviar las notificaciones del celu a los PCs. */
+    val enlaceNotifs: Flow<Boolean> = context.dataStore.data.map { it[Keys.ENLACE_NOTIFS] ?: true }
+
+    /** Paquetes cuyas notificaciones NO se reenvían. */
+    val enlaceExcluidas: Flow<Set<String>> = context.dataStore.data.map {
+        it[Keys.ENLACE_EXCLUIDAS] ?: DEFAULT_EXCLUIDAS
+    }
+
+    /** Mandar a los PCs lo que se copia en el celu (necesita READ_LOGS). */
+    val enlaceClipAuto: Flow<Boolean> = context.dataStore.data.map { it[Keys.ENLACE_CLIP] ?: true }
+
+    /** Pausar la música de los PCs durante las llamadas. */
+    val enlaceLlamadas: Flow<Boolean> = context.dataStore.data.map { it[Keys.ENLACE_LLAMADAS] ?: true }
+
+    suspend fun setEnlaceNotifs(on: Boolean) {
+        context.dataStore.edit { it[Keys.ENLACE_NOTIFS] = on }
+    }
+
+    suspend fun setEnlaceClipAuto(on: Boolean) {
+        context.dataStore.edit { it[Keys.ENLACE_CLIP] = on }
+    }
+
+    suspend fun setEnlaceLlamadas(on: Boolean) {
+        context.dataStore.edit { it[Keys.ENLACE_LLAMADAS] = on }
+    }
+
+    suspend fun setEnlaceExcluida(pkg: String, excluida: Boolean) {
+        context.dataStore.edit { prefs ->
+            val cur = (prefs[Keys.ENLACE_EXCLUIDAS] ?: DEFAULT_EXCLUIDAS).toMutableSet()
+            if (excluida) cur.add(pkg) else cur.remove(pkg)
+            prefs[Keys.ENLACE_EXCLUIDAS] = cur
         }
     }
 

@@ -39,6 +39,13 @@ import io.github.pandaakira.apppanda.data.models.ScreensResponse
 import io.github.pandaakira.apppanda.data.models.ServicesResponse
 import io.github.pandaakira.apppanda.data.models.SessionStateResponse
 import io.github.pandaakira.apppanda.data.models.SseEvent
+import io.github.pandaakira.apppanda.data.models.EnlaceClave
+import io.github.pandaakira.apppanda.data.models.EnlaceEstado
+import io.github.pandaakira.apppanda.data.models.EnlaceLlamada
+import io.github.pandaakira.apppanda.data.models.EnlaceNotif
+import io.github.pandaakira.apppanda.data.models.EnlaceSubida
+import io.github.pandaakira.apppanda.data.models.EnlaceTexto
+import io.github.pandaakira.apppanda.data.models.EnlaceUrl
 import io.github.pandaakira.apppanda.data.models.SystemStatus
 import io.github.pandaakira.apppanda.data.models.TempsResponse
 import io.github.pandaakira.apppanda.data.models.ThemesResponse
@@ -47,6 +54,7 @@ import io.github.pandaakira.apppanda.data.models.VersionResponse
 import io.github.pandaakira.apppanda.data.models.VpsListResponse
 import io.github.pandaakira.apppanda.data.models.VpsSummary
 import io.ktor.client.HttpClient
+import io.ktor.http.isSuccess
 import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.engine.okhttp.OkHttp
@@ -79,6 +87,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.Json
 import java.io.InputStream
 import io.ktor.utils.io.writeFully
+import io.ktor.utils.io.readAvailable
 
 /** Fuente de deltas de mouse para [PandaApi.mouseStream]. */
 fun interface MouseDeltaSource {
@@ -470,6 +479,77 @@ class PandaApi(
 
     suspend fun mediaAction(player: String, act: String) =
         action("/api/v1/media/$player/$act")
+
+    // ─── Enlace (reemplazo de KDE Connect) ──────────────────────────────────
+    private suspend fun enlacePost(path: String, body: Any? = null): Boolean =
+        client.post(url("/api/v1/enlace/$path")) {
+            if (body != null) {
+                contentType(Application.Json)
+                setBody(body)
+            }
+        }.status.isSuccess()
+
+    suspend fun enlaceAck(id: String) = enlacePost("aviso/$id/ack")
+    suspend fun enlaceNotif(n: EnlaceNotif) = enlacePost("notificacion", n)
+    suspend fun enlaceNotifQuitar(key: String) = enlacePost("notificacion/quitar", EnlaceClave(key))
+    suspend fun enlacePortapapeles(text: String) = enlacePost("portapapeles", EnlaceTexto(text))
+    suspend fun enlaceAbrir(u: String) = enlacePost("abrir", EnlaceUrl(u))
+    suspend fun enlaceEstado(e: EnlaceEstado) = enlacePost("estado", e)
+    suspend fun enlaceLlamada(state: String) = enlacePost("llamada", EnlaceLlamada(state))
+    suspend fun enlaceSonar() = enlacePost("sonar")
+
+    /** Manda un archivo a Descargas del PC (cuerpo crudo, sin multipart). */
+    suspend fun enlaceSubir(name: String, length: Long, source: () -> InputStream): EnlaceSubida {
+        val encoded = java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+        val resp = client.post(url("/api/v1/enlace/subir")) {
+            header("X-Filename", encoded)
+            header(HttpHeaders.ContentLength, length.toString())
+            timeout { requestTimeoutMillis = 2 * 60 * 60 * 1000L; socketTimeoutMillis = 120_000 }
+            contentType(ContentType.Application.OctetStream)
+            setBody(object : OutgoingContent.WriteChannelContent() {
+                override val contentLength: Long = length
+                override suspend fun writeTo(channel: ByteWriteChannel) {
+                    source().use { input ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            channel.writeFully(buf, 0, n)
+                        }
+                    }
+                    channel.flush()
+                }
+            })
+        }
+        return runCatching { resp.body<EnlaceSubida>() }
+            .getOrDefault(EnlaceSubida(result = "error", error = "HTTP ${resp.status.value}"))
+    }
+
+    /** Baja un archivo que ofreció el PC y lo escribe en [sink]. Devuelve los
+     *  bytes copiados, o -1 si el PC respondió con error. */
+    suspend fun enlaceArchivo(id: String, sink: java.io.OutputStream): Long =
+        sseClient.prepareGet(url("/api/v1/enlace/archivo/$id")).execute { resp ->
+            if (!resp.status.isSuccess()) return@execute -1L
+            val ch = resp.bodyAsChannel()
+            val buf = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val n = ch.readAvailable(buf, 0, buf.size)
+                if (n < 0) break
+                if (n > 0) {
+                    sink.write(buf, 0, n)
+                    total += n
+                }
+            }
+            total
+        }
+
+    /** Carátula local (file://) del reproductor del PC; null si no hay. */
+    suspend fun enlaceArte(player: String): ByteArray? {
+        val p = java.net.URLEncoder.encode(player, "UTF-8")
+        val resp = client.get(url("/api/v1/enlace/media/arte?player=$p"))
+        return if (resp.status.isSuccess()) resp.body<ByteArray>() else null
+    }
 
     suspend fun launchApp(name: String) =
         action("/api/v1/apps/$name/launch")

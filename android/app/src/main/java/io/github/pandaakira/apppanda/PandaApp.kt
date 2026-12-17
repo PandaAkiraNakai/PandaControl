@@ -3,6 +3,8 @@ package io.github.pandaakira.apppanda
 import android.app.Application
 import io.github.pandaakira.apppanda.data.PandaRepository
 import io.github.pandaakira.apppanda.data.Settings
+import io.github.pandaakira.apppanda.enlace.EnlaceHub
+import io.github.pandaakira.apppanda.enlace.EnlaceServicio
 import io.github.pandaakira.apppanda.service.AlertsService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +18,10 @@ class PandaApp : Application() {
     }
     val settings: Settings by lazy { Settings(applicationContext) }
     val repository: PandaRepository by lazy { PandaRepository(settings, appScope) }
+    /** Enlace con los PCs (el reemplazo de KDE Connect). */
+    val enlace: EnlaceHub by lazy { EnlaceHub(this) }
+    /** Parte del Enlace que vive en AlertsService (null si el servicio no corre). */
+    @Volatile var enlaceServicio: EnlaceServicio? = null
 
     override fun onCreate() {
         super.onCreate()

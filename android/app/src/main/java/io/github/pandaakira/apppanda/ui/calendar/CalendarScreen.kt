@@ -164,7 +164,7 @@ fun CalendarScreen(app: PandaApp) {
             }
 
             if (delDia.isEmpty()) {
-                item { EmptyState("Sin eventos este día. Tocá + para agregar uno.") }
+                item { EmptyState("Sin eventos este día. Toca + para agregar uno.") }
             } else {
                 items(delDia, key = { it.id }) { ev ->
                     EventoCard(ev) { editing = ev; showEditor = true }

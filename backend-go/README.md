@@ -83,12 +83,41 @@ Usa la misma unidad systemd, la misma regla polkit y los mismos directorios
 que `../backend/INSTALL.sh`. Los respaldos quedan en
 `/usr/local/lib/apppanda-backend/respaldo-<fecha>/`.
 
+## Enlace y la CLI `panda`
+
+El Enlace (`internal/enlace`, rutas `/api/v1/enlace/*`) reemplaza a KDE
+Connect. Las herramientas del PC hablan con el daemon por un socket unix
+(`/run/apppanda/enlace.sock` en el servicio del sistema;
+`$XDG_RUNTIME_DIR/apppanda/enlace.sock` en el de usuario), que solo acepta al
+usuario del servicio y a root:
+
+```bash
+panda avisar -t "Respaldo" "terminó bien"   # aviso al celu (o el texto por stdin)
+panda celu [--json]                         # batería, red, cerca/lejos
+panda sonar                                 # hace sonar el celu
+panda enviar foto.jpg informe.pdf           # el celu los baja a Descargas/PandaControl
+panda portapapeles "texto"                  # al portapapeles del celu
+```
+
+`panda enviar` pasa los archivos como descriptores (SCM_RIGHTS), así el
+daemon no necesita permisos sobre la ruta ni ver el `/tmp` del usuario.
+
+Agente liviano (solo Enlace y música, sin root, como servicio de usuario):
+
+```bash
+bash INSTALL-enlace-usuario.sh          # usa dist/; crea ~/.config/apppanda-enlace/config.toml
+sudo ufw allow in on tailscale0 to any port 8890 proto tcp
+loginctl enable-linger "$USER"          # para que `panda avisar` funcione sin sesión iniciada
+```
+
 ## Estructura
 
 ```
 cmd/apppanda-backend      main del daemon
 cmd/sudo-app-askpass      main del askpass
 cmd/apppanda-desbloqueo   main del desbloqueo
+cmd/panda                 CLI del Enlace (avisar, celu, sonar, enviar, portapapeles)
+internal/enlace           Enlace con el celu: avisos, notificaciones, portapapeles, archivos, música
 internal/daemon           monitor, tick rápido, evento boot, cableado (apppanda-backend.py)
 internal/httpserver       REST + SSE, auth Tailscale/Bearer (http_server.py)
 internal/metrics          métricas, alertas, histórico y calendario (panda_metrics.py)

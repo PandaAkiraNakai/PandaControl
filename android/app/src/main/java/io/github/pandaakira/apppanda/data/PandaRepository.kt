@@ -44,7 +44,12 @@ data class SudoPending(
 }
 
 /** Evento SSE junto con el PC que lo emitió. */
-private data class ProfileEvent(val profile: Profile, val evt: SseEvent)
+data class ProfileEvent(val profile: Profile, val evt: SseEvent)
+
+/** Tipos de evento del Enlace, que llegan de TODOS los PCs (no solo del
+ *  activo). "hello" avisa que un PC se (re)conectó: el celu le reenvía su
+ *  estado (batería, red) porque el daemon pudo haberse reiniciado. */
+val ENLACE_TIPOS = setOf("hello", "aviso", "portapapeles", "archivo", "sonar", "media_estado")
 
 /** Singleton liviano que mantiene el API del PC activo y los streams SSE de
  *  todos los PCs configurados. */
@@ -101,6 +106,9 @@ class PandaRepository(
     /** PCs a escuchar. Sin perfiles (instalación legacy aún sin migrar) cae
      *  al backend suelto como un PC con id "", el mismo que devuelve
      *  Settings.activeProfileId en ese caso. */
+    /** Los PCs configurados (lo que escucha el SSE), para el Enlace. */
+    val perfilesEnlace: Flow<List<Profile>> get() = watchedProfiles
+
     private val watchedProfiles: Flow<List<Profile>> =
         combine(settings.profiles, settings.config) { profiles, cfg ->
             when {
@@ -136,8 +144,12 @@ class PandaRepository(
 
     /** Eventos del PC activo (métricas en vivo, alertas, servicios…). */
     val events: Flow<SseEvent> = allEvents
-        .filter { it.profile.id == _activeProfileId.value }
+        .filter { it.profile.id == _activeProfileId.value && it.evt.type != "hello" }
         .map { it.evt }
+
+    /** Eventos del Enlace de TODOS los PCs. */
+    val enlaceEvents: Flow<ProfileEvent> = allEvents
+        .filter { it.evt.type in ENLACE_TIPOS }
 
     /** Solicitudes sudo de TODOS los PCs, sin importar cuál está activo. */
     val sudoRequests: Flow<SudoPending> = allEvents
@@ -198,7 +210,7 @@ class PandaRepository(
                             _lastError.value = null
                         }
                         if (evt.type == "hello") learnWakeMac(p.id, api)
-                        else send(ProfileEvent(p, evt))
+                        send(ProfileEvent(p, evt))
                     }
                 } catch (e: CancellationException) {
                     // Cambió la lista de PCs o se cerró el flow: propagar, no tragar.

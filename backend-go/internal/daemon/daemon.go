@@ -12,6 +12,7 @@ import (
 
 	"apppanda/internal/config"
 	"apppanda/internal/core"
+	"apppanda/internal/enlace"
 	"apppanda/internal/httpserver"
 	"apppanda/internal/input"
 	"apppanda/internal/media"
@@ -362,31 +363,39 @@ func Main() error {
 	if err != nil {
 		return err
 	}
+	// Modo enlace: agente liviano (laptop) que solo atiende el Enlace y la
+	// música; sin SQLite de métricas, calendario, caffeine ni monitor.
+	liviano := cfg.Sub("modo").Bool("enlace", false)
 	m := metrics.New()
 	hist := cfg.Sub("history")
-	history, err := metrics.NewHistory(hist.String("db_path", "/var/lib/apppanda-backend/metrics.db"),
-		hist.Int("retain_days", 14))
-	if err != nil {
-		return err
+	var history *metrics.History
+	var calendar *metrics.Calendar
+	if !liviano {
+		history, err = metrics.NewHistory(hist.String("db_path", "/var/lib/apppanda-backend/metrics.db"),
+			hist.Int("retain_days", 14))
+		if err != nil {
+			return err
+		}
+		calendar, err = metrics.CalendarFromConfig(cfg)
+		if err != nil {
+			return err
+		}
+		// Retoma un temporizador de caffeine que quedó corriendo antes de reiniciar.
+		power.CaffeineRestore(filepath.Dir(hist.String("db_path", "/var/lib/apppanda-backend/metrics.db")))
 	}
-	audit := core.NewAudit(cfg.Sub("audit").String("log_path", "/var/log/apppanda-backend/audit.log"))
-	calendar, err := metrics.CalendarFromConfig(cfg)
-	if err != nil {
-		return err
-	}
-	// Retoma un temporizador de caffeine que quedó corriendo antes de reiniciar.
-	power.CaffeineRestore(filepath.Dir(hist.String("db_path", "/var/lib/apppanda-backend/metrics.db")))
+	audit := core.NewAudit(core.ExpandUser(cfg.Sub("audit").String("log_path", "/var/log/apppanda-backend/audit.log")))
 
 	broker := httpserver.NewEventBroker()
 	ctx := &httpserver.Context{
 		Cfg: cfg, Metrics: m, History: history, Audit: audit, Broker: broker,
 		Alerts: metrics.NewAlerts(cfg), Sudo: sudobroker.New(), Calendar: calendar,
 	}
-	audit.Log("start", "pid", os.Getpid(), "config", path)
+	ctx.Enlace = enlace.New(cfg, broker, audit)
+	audit.Log("start", "pid", os.Getpid(), "config", path, "liviano", liviano)
 	h := cfg.Sub("http")
 	mon := cfg.Sub("monitor")
-	logErr("apppanda-backend starting (monitor=%s, http=%s)",
-		pyRepr(mon.Value("enabled")), pyRepr(h.Value("enabled")))
+	logErr("apppanda-backend starting (monitor=%s, http=%s, modo_enlace=%s)",
+		pyRepr(mon.Value("enabled")), pyRepr(h.Value("enabled")), pyRepr(liviano))
 
 	if h.Bool("enabled", true) {
 		_, err := httpserver.Start(NewAPI(ctx), broker, httpserver.Options{
@@ -399,6 +408,13 @@ func Main() error {
 		if err != nil {
 			return err
 		}
+	}
+	if err := ctx.Enlace.Start(); err != nil {
+		// Sin socket local se pierde `panda`/`avisar`, pero el resto sigue.
+		logErr("enlace: no se pudo abrir el socket local: %v", err)
+	}
+	if liviano {
+		select {}
 	}
 
 	MaybePublishBoot(cfg, audit, broker)

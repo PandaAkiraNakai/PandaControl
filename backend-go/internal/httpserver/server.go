@@ -25,6 +25,7 @@ import (
 
 	"apppanda/internal/config"
 	"apppanda/internal/core"
+	"apppanda/internal/enlace"
 	"apppanda/internal/metrics"
 	"apppanda/internal/py"
 	"apppanda/internal/pyjson"
@@ -32,7 +33,7 @@ import (
 )
 
 // Version es la versión que reportan /health y /version.
-const Version = "0.1.0"
+const Version = "0.2.0"
 
 // MaxJSONBodyBytes es el techo para cuerpos JSON (todo salvo la subida de
 // archivos, que tiene su propio límite configurable).
@@ -122,6 +123,7 @@ type Context struct {
 	Alerts   *metrics.Alerts
 	Sudo     *sudobroker.Broker
 	Calendar *metrics.Calendar
+	Enlace   *enlace.Enlace
 }
 
 // API son las funciones que usa el servidor (el SimpleNamespace `api` de

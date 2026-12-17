@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -14,6 +15,20 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Aprobación de sudo protegida con huella / credencial del dispositivo. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
+    <!-- Enlace (reemplazo de KDE Connect).
+         READ_PHONE_STATE: pausar la música del PC en llamadas (sin leer el número).
+         READ_LOGS y SYSTEM_ALERT_WINDOW se conceden por adb: leer el
+         portapapeles en segundo plano (mismo truco que KDE Connect).
+         QUERY_ALL_PACKAGES: nombre e ícono de la app de cada notificación. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission
+        android:name="android.permission.READ_LOGS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
 
     <!-- Módulo Archivos: lectura del contenido elegido en el selector y
          escritura a Downloads/. Android 13+ usa READ_MEDIA_*, < 13 usa
@@ -57,6 +72,63 @@
         <service
             android:name=".service.AlertsService"
             android:foregroundServiceType="dataSync"
+            android:exported="false" />
+
+        <!-- ─── Enlace ─────────────────────────────────────────────── -->
+        <service
+            android:name=".enlace.NotifListener"
+            android:label="Panda Control: notificaciones al PC"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".enlace.PortapapelesTile"
+            android:label="Portapapeles al PC"
+            android:icon="@mipmap/ic_launcher"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <activity
+            android:name=".enlace.PortapapelesActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance"
+            android:theme="@style/Theme.Panda.Invisible" />
+
+        <activity
+            android:name=".enlace.CompartirActivity"
+            android:exported="true"
+            android:label="Enviar al PC"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Panda.Dialogo">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".enlace.Buscador$DetenerReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".enlace.MediaPc$AccionReceiver"
             android:exported="false" />
     </application>
 </manifest>

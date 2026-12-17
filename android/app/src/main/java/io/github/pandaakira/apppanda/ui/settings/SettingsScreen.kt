@@ -81,6 +81,9 @@ fun SettingsScreen(app: PandaApp) {
         // ─── Notificaciones push ─────────────────────────────────────────
         PushNotificationsCard(app = app)
 
+        // ─── Enlace (reemplazo de KDE Connect) ───────────────────────────
+        EnlaceCard(app = app)
+
         // ─── Qué notificar (filtro por categoría) ────────────────────────
         NotificationFilterCard(app = app)
 
@@ -126,7 +129,7 @@ private fun ProfilesCard(app: PandaApp) {
 
         if (profiles.isEmpty()) {
             Text(
-                "Todavía no hay perfiles. Agregá tu primer PC.",
+                "Todavía no hay perfiles. Agrega tu primer PC.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = LocalPandaColors.current.yellow,
             )
@@ -446,14 +449,14 @@ private fun NotificationFilterCard(app: PandaApp) {
 
     PandaCard(title = "QUÉ NOTIFICAR", accent = LocalPandaColors.current.cyan) {
         Text(
-            "Elegí qué eventos disparan notificación. Las solicitudes sudo siempre llegan.",
+            "Elige qué eventos disparan notificación. Las solicitudes sudo siempre llegan.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (!pushEnabled) {
             Spacer(Modifier.height(6.dp))
             Text(
-                "Activá las notificaciones push de arriba para que esto tenga efecto.",
+                "Activa las notificaciones push de arriba para que esto tenga efecto.",
                 style = MaterialTheme.typography.labelSmall,
                 color = LocalPandaColors.current.yellow,
             )
@@ -572,7 +575,7 @@ private fun PermissionsCard() {
             Text("Abrir ajustes de la app en Android")
         }
         Text(
-            "Si las notifs no llegan con la pantalla apagada: pedí la excepción de batería de arriba. " +
+            "Si las notifs no llegan con la pantalla apagada: pide la excepción de batería de arriba. " +
                 "Honor / Xiaomi además requieren activar manualmente \"Inicio automático\" y poner la batería de la app en \"Sin restricciones\" desde los ajustes del sistema.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

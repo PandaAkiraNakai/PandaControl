@@ -6,4 +6,22 @@
         <item name="android:windowBackground">#080d09</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+
+    <!-- Ventana invisible para leer el portapapeles con foco. -->
+    <style name="Theme.Panda.Invisible" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowNoDisplay">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+
+    <!-- Fondo transparente para los diálogos del menú Compartir. -->
+    <style name="Theme.Panda.Dialogo" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 </resources>
