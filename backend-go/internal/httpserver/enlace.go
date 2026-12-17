@@ -22,15 +22,25 @@ func (q *req) modoEnlace() bool {
 	return q.s.api.cfg().Sub("modo").Bool("enlace", false)
 }
 
-func rutaModoEnlace(path string) bool {
+// lecturasModoEnlace son consultas de solo lectura que la pantalla Inicio de
+// la app pide a cualquier PC: el agente liviano las contesta para que el
+// perfil no aparezca con error (no ejecutan nada).
+var lecturasModoEnlace = map[string]bool{
+	"/api/v1/status/system": true, "/api/v1/status/disk": true, "/api/v1/status/net": true,
+	"/api/v1/status/temps": true, "/api/v1/status/gpu": true, "/api/v1/processes": true,
+	"/api/v1/session": true, "/api/v1/net/wol": true,
+}
+
+func rutaModoEnlace(method, path string) bool {
 	return path == "/api/v1/events" ||
 		strings.HasPrefix(path, "/api/v1/enlace/") ||
-		strings.HasPrefix(path, "/api/v1/media/")
+		strings.HasPrefix(path, "/api/v1/media/") ||
+		(method == http.MethodGet && lecturasModoEnlace[path])
 }
 
 // bloqueadaPorModo responde 404 si la ruta no existe en el modo liviano.
 func (q *req) bloqueadaPorModo() bool {
-	if q.modoEnlace() && !rutaModoEnlace(q.path) {
+	if q.modoEnlace() && !rutaModoEnlace(q.r.Method, q.path) {
 		q.errResp(404, "not found (modo enlace)")
 		q.audit(q.path, 404)
 		return true

@@ -144,7 +144,7 @@ class PandaRepository(
 
     /** Eventos del PC activo (métricas en vivo, alertas, servicios…). */
     val events: Flow<SseEvent> = allEvents
-        .filter { it.profile.id == _activeProfileId.value && it.evt.type != "hello" }
+        .filter { it.profile.id == _activeProfileId.value && it.evt.type !in ENLACE_TIPOS }
         .map { it.evt }
 
     /** Eventos del Enlace de TODOS los PCs. */

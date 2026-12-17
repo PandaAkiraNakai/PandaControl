@@ -118,6 +118,13 @@ func TestModoEnlaceBloqueaElResto(t *testing.T) {
 	if r := f.get(t, "/api/v1/enlace/celu", token); r.status != 200 {
 		t.Fatalf("enlace en modo enlace = %d", r.status)
 	}
+	// Las lecturas de la pantalla Inicio sí responden.
+	if r := f.get(t, "/api/v1/status/temps", token); r.status == 404 {
+		t.Fatalf("status/temps en modo enlace = %d", r.status)
+	}
+	if r := f.get(t, "/api/v1/metrics", token); r.status != 404 {
+		t.Fatalf("metrics en modo enlace = %d", r.status)
+	}
 	if r := f.get(t, "/api/v1/health", ""); r.status != 200 {
 		t.Fatalf("health = %d", r.status)
 	}
