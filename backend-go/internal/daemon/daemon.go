@@ -414,6 +414,11 @@ func Main() error {
 		logErr("enlace: no se pudo abrir el socket local: %v", err)
 	}
 	if liviano {
+		// Solo el tick en vivo (cada [monitor].tick_publish_s, 5 s por
+		// defecto): no guarda histórico ni evalúa alertas.
+		if mon.Bool("enabled", true) {
+			go FastTickLoop(ctx)
+		}
 		select {}
 	}
 

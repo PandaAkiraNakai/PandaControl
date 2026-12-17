@@ -52,8 +52,10 @@ enabled = true
 allowed_logins = ["$LOGIN"]
 whois_cache_s = 60
 
+# Métricas en vivo para la app cada tick_publish_s (sin histórico ni alertas).
 [monitor]
-enabled = false
+enabled = true
+tick_publish_s = 5
 
 [audit]
 log_path = "$STATE/audit.log"
