@@ -135,6 +135,11 @@ fun EnlaceCard(app: PandaApp) {
             Permiso("Leer el registro del sistema (adb)", true) {}
         }
         Text(
+            "Cada vez que la app arranca (al actualizarla o reiniciar el celu), Android pregunta si puede acceder a los registros del dispositivo: elige \"Permitir\". Si dices que no, apaga y enciende este interruptor para que vuelva a preguntar.",
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.yellow,
+        )
+        Text(
             "Sin estos permisos queda el envío manual: el atajo \"Portapapeles al PC\" de Ajustes rápidos o la acción de la notificación de Panda Control.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

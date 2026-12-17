@@ -227,6 +227,9 @@ private fun ProfileQuickSwitch(app: PandaApp) {
 @Composable
 private fun HomeHeader(app: PandaApp, hostname: String?) {
     val lastEventAt by app.repository.lastEventAt.collectAsState()
+    // El latido del SSE (": heartbeat" cada ~25 s) también cuenta: el agente
+    // liviano del Enlace no manda métricas periódicas.
+    val lastByteAt by app.repository.lastByteAt.collectAsState()
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -234,7 +237,8 @@ private fun HomeHeader(app: PandaApp, hostname: String?) {
             delay(1_000)
         }
     }
-    val connected = lastEventAt > 0 && (nowMs - lastEventAt) < 30_000
+    val ultimo = maxOf(lastEventAt, lastByteAt)
+    val connected = ultimo > 0 && (nowMs - ultimo) < 45_000
     val okColor = LocalPandaColors.current.green
     val errColor = LocalPandaColors.current.red
     Row(verticalAlignment = Alignment.CenterVertically) {
