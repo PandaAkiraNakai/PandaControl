@@ -22,14 +22,15 @@ import (
 // BleUUID identifica la baliza de Panda Control.
 const BleUUID = "8a1f0f3c-5d6e-4b2a-9c7d-50616e646121"
 
-const (
-	// Con la baliza cada 250 ms y escaneo 10 s de cada 15, la torre (con
-	// audio Bluetooth activo) la ve al menos cada ~20 s: una detección vale
-	// 40 s (el doble) para no parpadear.
-	bleVentanaVista = 40 * time.Second
-	bleEscaneo      = 10 * time.Second // escaneo activo...
-	blePausa        = 5 * time.Second  // ...y pausa (no estorbar al audio BT)
-)
+// Tiempos del escaneo y de la ventana: [enlace] ble_escaneo_s, ble_pausa_s y
+// ble_ventana_s. Una detección vale "ventana" segundos; debe ser bastante
+// mayor que el hueco máximo entre detecciones o el PC parpadea a "lejos".
+func (e *Enlace) bleTiempos() (escaneo, pausa, ventana time.Duration) {
+	s := e.sub()
+	return time.Duration(s.Int("ble_escaneo_s", 12)) * time.Second,
+		time.Duration(s.Int("ble_pausa_s", 3)) * time.Second,
+		time.Duration(s.Int("ble_ventana_s", 25)) * time.Second
+}
 
 type bleEstado struct {
 	mu    sync.Mutex
@@ -73,7 +74,10 @@ func (e *Enlace) anotarBLE(rssi int16) {
 	e.ble.mu.Lock()
 	defer e.ble.mu.Unlock()
 	// Dentro de la ventana se queda con la mejor señal.
-	if time.Since(e.ble.visto) > bleVentanaVista || rssi > e.ble.rssi {
+	_, _, ventana := e.bleTiempos()
+	// La última señal manda si la anterior ya tiene más de 5 s: así el RSSI
+	// sigue al celu cuando se acerca o se aleja (sirve para desbloquear).
+	if time.Since(e.ble.visto) > 5*time.Second || rssi > e.ble.rssi || time.Since(e.ble.visto) > ventana {
 		e.ble.rssi = rssi
 	}
 	e.ble.visto = time.Now()
@@ -84,7 +88,8 @@ func (e *Enlace) BleCerca() (bool, int16, time.Time) {
 	e.ble.mu.Lock()
 	rssi, visto := e.ble.rssi, e.ble.visto
 	e.ble.mu.Unlock()
-	if visto.IsZero() || time.Since(visto) > bleVentanaVista {
+	_, _, ventana := e.bleTiempos()
+	if visto.IsZero() || time.Since(visto) > ventana {
 		return false, rssi, visto
 	}
 	min := int16(e.sub().Int("ble_rssi_min", -90))
@@ -179,7 +184,8 @@ func (e *Enlace) escanearBLE() error {
 			}
 		}
 		_ = ad.Call("org.bluez.Adapter1.StartDiscovery", 0).Err
-		fin := time.After(bleEscaneo)
+		esc, _, _ := e.bleTiempos()
+		fin := time.After(esc)
 		for {
 			select {
 			case s, ok := <-señales:
@@ -212,7 +218,8 @@ func (e *Enlace) escanearBLE() error {
 	for e.ClaveBLE() != nil && e.sub().Bool("ble", true) {
 		escanear()
 		// Vacía lo que llegó durante la pausa sin bloquear el canal.
-		limite := time.After(blePausa)
+		_, pausa, _ := e.bleTiempos()
+		limite := time.After(pausa)
 	pausa:
 		for {
 			select {
