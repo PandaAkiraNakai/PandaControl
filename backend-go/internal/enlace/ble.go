@@ -23,9 +23,11 @@ import (
 const BleUUID = "8a1f0f3c-5d6e-4b2a-9c7d-50616e646121"
 
 const (
-	bleVentanaVista = 45 * time.Second // cuánto vale una detección
-	bleEscaneo      = 5 * time.Second  // escaneo activo...
-	blePausa        = 15 * time.Second // ...y pausa (no estorbar al audio BT)
+	// Con audio Bluetooth activo la radio de la torre recibe la baliza pocas
+	// veces por minuto: una detección vale 75 s para no parpadear.
+	bleVentanaVista = 75 * time.Second
+	bleEscaneo      = 8 * time.Second  // escaneo activo...
+	blePausa        = 12 * time.Second // ...y pausa (no estorbar al audio BT)
 )
 
 type bleEstado struct {
@@ -113,9 +115,10 @@ func (e *Enlace) escanearBLE() error {
 		return err
 	}
 	ad := conn.Object("org.bluez", adaptador)
+	// Sin filtro por UUID: en la torre (MediaTek) BlueZ no reportaba la
+	// baliza con el filtro puesto; se filtra aquí por la service data.
 	filtro := map[string]dbus.Variant{
 		"Transport":     dbus.MakeVariant("le"),
-		"UUIDs":         dbus.MakeVariant([]string{BleUUID}),
 		"DuplicateData": dbus.MakeVariant(true),
 	}
 	if c := ad.Call("org.bluez.Adapter1.SetDiscoveryFilter", 0, filtro); c.Err != nil {

@@ -327,7 +327,7 @@ func TestBalizaBLE(t *testing.T) {
 	if ok, m := e.Cerca(); !ok || !strings.Contains(m, "Bluetooth") {
 		t.Fatalf("con baliza reciente debe estar cerca: %v %s", ok, m)
 	}
-	e.ble.visto = time.Now().Add(-time.Minute)
+	e.ble.visto = time.Now().Add(-2 * time.Minute)
 	if ok, _ := e.Cerca(); ok {
 		t.Fatal("una baliza vieja no cuenta")
 	}
