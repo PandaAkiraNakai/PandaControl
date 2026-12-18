@@ -385,6 +385,7 @@ func ApplyDefaults(cfg *Map) {
 	h.SetDefault("host", "127.0.0.1")
 	h.SetDefault("port", int64(8890))
 	h.SetDefault("tokens", []any{})
+	cfg.Section("auth").SetDefault("require_token", false)
 	ts := cfg.Section("auth").Section("tailscale")
 	ts.SetDefault("enabled", false)
 	ts.SetDefault("allowed_logins", []any{})

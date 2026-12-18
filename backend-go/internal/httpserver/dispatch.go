@@ -235,7 +235,10 @@ func (q *req) dispatchPost() {
 	path := q.path
 	api := q.s.api
 
-	if !q.authed() {
+	// El askpass local se autentica con el token interno de [sudo_app]; no
+	// depende de la auth general (que ya no acepta la IP propia sin Bearer).
+	internoSudo := path == "/api/v1/sudo/request" && q.authedSudoInternal()
+	if !internoSudo && !q.authed() {
 		q.errResp(401, "unauthorized")
 		q.audit(path, 401)
 		return

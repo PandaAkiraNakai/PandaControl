@@ -38,6 +38,25 @@ tokens = []
 # Para ver tu LoginName actual:
 #   tailscale whois --json <tu_ip_tailscale> | jq .UserProfile.LoginName
 #
+# ─── Endurecimiento de la auth ───────────────────────────────────────────
+#
+# require_token = true: el token Bearer de [http].tokens es OBLIGATORIO y la
+# identidad de Tailscale pasa a ser un segundo factor. Recomendado: sin esto,
+# cualquier app del celu (todas salen con la misma IP de Tailscale) entra a la
+# API. Desde una IP del propio PC solo vale el token (whois de la IP propia
+# devuelve tu login para cualquier proceso o contenedor local). Las peticiones
+# con cabecera Origin (navegadores) se rechazan siempre.
+#
+# [auth.limitados.<nombre>]: tokens que solo sirven para algunas rutas
+# ("METODO /prefijo"), p. ej. para un launcher que muestra un resumen.
+#
+# [auth]
+# require_token = true
+#
+# [auth.limitados.launcher]
+# token = "<hex de 64 chars>"
+# rutas = ["GET /api/v1/resumen", "POST /api/v1/caffeine/"]
+
 [auth.tailscale]
 enabled = false
 allowed_logins = []

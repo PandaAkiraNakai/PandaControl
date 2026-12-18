@@ -310,6 +310,32 @@ type Options struct {
 	Tokens        []string
 	Audit         *core.Audit
 	TailscaleAuth *config.Map // [auth.tailscale]
+	// RequireToken ([auth].require_token): el token Bearer es obligatorio y
+	// la identidad de Tailscale pasa a ser un SEGUNDO factor, no una
+	// alternativa. Sin esto, cualquier app del celu (sale con la misma IP de
+	// Tailscale) quedaba autorizada.
+	RequireToken bool
+	// Limitados son tokens con alcance acotado ([auth.limitados.<nombre>]):
+	// solo sirven para las rutas que listan (p. ej. el launcher del celu).
+	Limitados []TokenLimitado
+}
+
+// TokenLimitado es un token que solo autoriza ciertas rutas. Cada entrada de
+// Rutas es "METODO /prefijo" (p. ej. "GET /api/v1/resumen").
+type TokenLimitado struct {
+	Nombre string
+	Token  string
+	Rutas  []string
+}
+
+func (t TokenLimitado) permite(method, path string) bool {
+	for _, r := range t.Rutas {
+		m, pref, ok := strings.Cut(r, " ")
+		if ok && strings.EqualFold(m, method) && pref != "" && strings.HasPrefix(path, pref) {
+			return true
+		}
+	}
+	return false
 }
 
 // Server es el servidor HTTP en marcha.
@@ -319,8 +345,12 @@ type Server struct {
 	tokens []string
 	audit  *core.Audit
 	ts     *TailscaleAuth
-	srv    *http.Server
-	ln     net.Listener
+	// requireToken: ver Options.RequireToken.
+	requireToken bool
+	limitados    []TokenLimitado
+	local        *ipsLocales
+	srv          *http.Server
+	ln           net.Listener
 	// uploadMu serializa solo el paso "elegir nombre final + rename" de las
 	// subidas de archivos.
 	uploadMu sync.Mutex
@@ -346,7 +376,11 @@ func Start(api *API, broker *EventBroker, o Options) (*Server, error) {
 	if len(o.Tokens) == 0 && ts == nil {
 		logf("[http] WARNING: no tokens and no Tailscale auth configured — all authed endpoints will return 401 (only /health and /version respond)")
 	}
-	s := &Server{api: api, broker: broker, tokens: append([]string(nil), o.Tokens...), audit: o.Audit, ts: ts}
+	s := &Server{api: api, broker: broker, tokens: append([]string(nil), o.Tokens...), audit: o.Audit, ts: ts,
+		requireToken: o.RequireToken, limitados: o.Limitados, local: &ipsLocales{}}
+	if o.RequireToken && len(o.Tokens) == 0 {
+		logf("[http] WARNING: auth.require_token=true pero no hay tokens: solo responderán /health y /version")
+	}
 	addr := net.JoinHostPort(o.Host, strconv.Itoa(o.Port))
 	deadline := time.Now().Add(30 * time.Second)
 	for {
@@ -407,6 +441,8 @@ type respWriter struct {
 	peer    string
 	status  int
 	written bool
+	// authVia es cómo se autenticó la petición (para el log).
+	authVia string
 }
 
 func (w *respWriter) WriteHeader(code int) {
@@ -416,7 +452,11 @@ func (w *respWriter) WriteHeader(code int) {
 	w.written = true
 	w.status = code
 	// Igual que log_request de Python: se registra al mandar el estado.
-	logf("[http] %s %s %s -> %d", w.peer, w.r.Method, w.r.RequestURI, code)
+	if w.authVia != "" {
+		logf("[http] %s %s %s -> %d (%s)", w.peer, w.r.Method, w.r.RequestURI, code, w.authVia)
+	} else {
+		logf("[http] %s %s %s -> %d", w.peer, w.r.Method, w.r.RequestURI, code)
+	}
 	w.ResponseWriter.WriteHeader(code)
 }
 
@@ -458,6 +498,14 @@ func (s *Server) ServeHTTP(hw http.ResponseWriter, r *http.Request) {
 	w := &respWriter{ResponseWriter: hw, r: r, peer: peer}
 	w.Header().Set("Server", "apppanda/"+Version)
 	q := &req{s: s, w: w, r: r, path: r.URL.Path, peer: peer}
+	// Un navegador siempre manda Origin en peticiones entre sitios (y en todo
+	// POST/fetch); la app y las herramientas locales nunca. Rechazarlo corta
+	// CSRF y DNS rebinding sin depender de cómo trate el navegador 100.64/10.
+	if r.Header.Get("Origin") != "" {
+		q.errResp(403, "origin not allowed")
+		q.audit(q.path, 403)
+		return
+	}
 	switch r.Method {
 	case http.MethodGet:
 		q.guard(false, q.dispatchGet)
@@ -545,25 +593,101 @@ func (q *req) authedViaTailscale() bool {
 }
 
 func (q *req) authedViaToken() bool {
-	if len(q.s.tokens) == 0 {
-		return false
-	}
+	ok, _ := q.tokenValido()
+	return ok
+}
+
+// tokenValido revisa el Bearer: un token completo de [http].tokens, o uno
+// limitado que permita este método y ruta. Devuelve también el nombre del
+// limitado ("" si fue uno completo).
+func (q *req) tokenValido() (bool, string) {
 	h := q.r.Header.Get("Authorization")
 	if !strings.HasPrefix(h, "Bearer ") {
-		return false
+		return false, ""
 	}
-	offered := py.Strip(h[len("Bearer "):])
+	offered := []byte(py.Strip(h[len("Bearer "):]))
+	if len(offered) == 0 {
+		return false, ""
+	}
 	ok := false
 	for _, t := range q.s.tokens {
-		if subtle.ConstantTimeCompare([]byte(offered), []byte(t)) == 1 {
+		if subtle.ConstantTimeCompare(offered, []byte(t)) == 1 {
 			ok = true
 		}
+	}
+	if ok {
+		return true, ""
+	}
+	for _, l := range q.s.limitados {
+		if l.Token != "" && subtle.ConstantTimeCompare(offered, []byte(l.Token)) == 1 {
+			return l.permite(q.r.Method, q.path), l.Nombre
+		}
+	}
+	return false, ""
+}
+
+// authed decide si la petición está autorizada:
+//   - desde una IP del propio equipo, solo con token (whois de la IP propia
+//     devuelve el login del dueño para CUALQUIER proceso o contenedor local);
+//   - con require_token, token Y (si está activa) identidad de Tailscale;
+//   - sin require_token (compatibilidad), cualquiera de los dos.
+func (q *req) authed() bool {
+	tok, limitado := q.tokenValido()
+	via := ""
+	ok := false
+	switch {
+	case q.s.local.contiene(q.peer):
+		ok, via = tok, "token-local"
+	case q.s.requireToken:
+		ok = tok && (q.s.ts == nil || q.authedViaTailscale())
+		via = "token+tailscale"
+	default:
+		ts := q.authedViaTailscale()
+		ok = ts || tok
+		if tok {
+			via = "token"
+		} else {
+			via = "tailscale"
+		}
+	}
+	if ok {
+		if limitado != "" {
+			via += ":" + limitado
+		}
+		q.w.authVia = via
 	}
 	return ok
 }
 
-func (q *req) authed() bool {
-	return q.authedViaTailscale() || q.authedViaToken()
+// ipsLocales: direcciones de las interfaces del propio equipo (incluida la
+// de Tailscale), refrescadas cada minuto.
+type ipsLocales struct {
+	mu  sync.Mutex
+	at  time.Time
+	set map[string]bool
+}
+
+func (l *ipsLocales) contiene(ip string) bool {
+	if l == nil {
+		return false
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.set == nil || time.Since(l.at) > time.Minute {
+		l.set = map[string]bool{}
+		if addrs, err := net.InterfaceAddrs(); err == nil {
+			for _, a := range addrs {
+				if ipn, ok := a.(*net.IPNet); ok {
+					l.set[ipn.IP.String()] = true
+				}
+			}
+		}
+		l.at = time.Now()
+	}
+	if p, err := netip.ParseAddr(ip); err == nil {
+		ip = p.Unmap().String()
+	}
+	return l.set[ip]
 }
 
 // authedSudoInternal: token interno de [sudo_app] (lo usa sudo-app-askpass).

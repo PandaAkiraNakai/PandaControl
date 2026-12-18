@@ -404,6 +404,8 @@ func Main() error {
 			Tokens:        h.Strings("tokens", nil),
 			Audit:         audit,
 			TailscaleAuth: cfg.Sub("auth").Sub("tailscale"),
+			RequireToken:  cfg.Sub("auth").Bool("require_token", false),
+			Limitados:     tokensLimitados(cfg),
 		})
 		if err != nil {
 			return err
@@ -429,6 +431,21 @@ func Main() error {
 		go FastTickLoop(ctx)
 	}
 	select {} // los goroutines hacen el trabajo
+}
+
+// tokensLimitados lee [auth.limitados.<nombre>] token = "...", rutas = [...].
+func tokensLimitados(cfg *config.Map) []httpserver.TokenLimitado {
+	lim := cfg.Sub("auth").Sub("limitados")
+	var out []httpserver.TokenLimitado
+	for _, nombre := range lim.Keys() {
+		t := lim.Sub(nombre)
+		tok := t.String("token", "")
+		if tok == "" {
+			continue
+		}
+		out = append(out, httpserver.TokenLimitado{Nombre: nombre, Token: tok, Rutas: t.Strings("rutas", nil)})
+	}
+	return out
 }
 
 func pyRepr(v any) string {
