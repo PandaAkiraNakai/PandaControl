@@ -106,6 +106,8 @@ func (q *req) dispatchGet() {
 	var body any
 	cfg := api.cfg()
 	switch {
+	case path == "/api/v1/resumen":
+		body = q.resumen()
 	case path == "/api/v1/status/system":
 		body = q.statusSystem()
 	case path == "/api/v1/status/disk":

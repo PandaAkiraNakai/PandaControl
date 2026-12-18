@@ -208,6 +208,29 @@ func TestHTTP(t *testing.T) {
 			t.Fatalf("%d %s", r.status, r.body)
 		}
 	})
+	t.Run("resumen exige auth y cuenta los sudo pendientes", func(t *testing.T) {
+		if f.get(t, "/api/v1/resumen", "").status != 401 {
+			t.Fatal("sin token debería ser 401")
+		}
+		antes := jsonOf(t, f.get(t, "/api/v1/resumen", token).body)
+		if antes["sudo_pendientes"] != float64(0) || antes["cafeina"] != false {
+			t.Fatalf("estado inicial inesperado: %v", antes)
+		}
+		rid := f.sudo.NewRequest("[sudo] contraseña", "sudo pacman -Syu")
+		defer f.sudo.Decide(rid, false)
+		r := f.get(t, "/api/v1/resumen", token)
+		if r.status != 200 {
+			t.Fatalf("%d %s", r.status, r.body)
+		}
+		j := jsonOf(t, r.body)
+		if j["sudo_pendientes"] != float64(1) {
+			t.Fatalf("esperaba 1 sudo pendiente: %v", j)
+		}
+		// Nunca debe filtrar el comando ni el prompt del sudo
+		if strings.Contains(string(r.body), "pacman") {
+			t.Fatalf("el resumen filtra el comando: %s", r.body)
+		}
+	})
 	t.Run("caffeine estado", func(t *testing.T) {
 		r := f.get(t, "/api/v1/caffeine", token)
 		if r.status != 200 || jsonOf(t, r.body)["backend"] != "systemd" {

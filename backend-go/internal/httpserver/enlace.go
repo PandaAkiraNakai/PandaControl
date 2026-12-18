@@ -28,7 +28,7 @@ func (q *req) modoEnlace() bool {
 var lecturasModoEnlace = map[string]bool{
 	"/api/v1/status/system": true, "/api/v1/status/disk": true, "/api/v1/status/net": true,
 	"/api/v1/status/temps": true, "/api/v1/status/gpu": true, "/api/v1/processes": true,
-	"/api/v1/session": true, "/api/v1/net/wol": true,
+	"/api/v1/session": true, "/api/v1/net/wol": true, "/api/v1/resumen": true,
 }
 
 func rutaModoEnlace(method, path string) bool {
