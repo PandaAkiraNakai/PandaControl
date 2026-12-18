@@ -298,3 +298,41 @@ func TestEstadoSinBateriaNoPisa(t *testing.T) {
 		t.Fatalf("cargando = %v", c)
 	}
 }
+
+func TestBalizaBLE(t *testing.T) {
+	clave := make([]byte, 32)
+	for i := range clave {
+		clave[i] = byte(i)
+	}
+	ahora := time.Unix(1797550000, 0)
+	min := ahora.Unix() / 60
+	if !codigoValido(clave, CodigoBLE(clave, min), ahora) || !codigoValido(clave, CodigoBLE(clave, min-2), ahora) {
+		t.Fatal("el código del minuto actual o reciente debe valer")
+	}
+	if codigoValido(clave, CodigoBLE(clave, min-5), ahora) {
+		t.Fatal("un código viejo (repetición) no debe valer")
+	}
+	otra := append([]byte(nil), clave...)
+	otra[0] ^= 1
+	if codigoValido(clave, CodigoBLE(otra, min), ahora) {
+		t.Fatal("con otra clave no debe valer")
+	}
+
+	pub := &pubFalso{}
+	e := nuevo(t, pub, "ble_clave = \"000102030405060708090a0b0c0d0e0f\"\n")
+	if ok, _ := e.cerca(nil); ok {
+		t.Fatal("sin nada, lejos")
+	}
+	e.anotarBLE(-70)
+	if ok, m := e.Cerca(); !ok || !strings.Contains(m, "Bluetooth") {
+		t.Fatalf("con baliza reciente debe estar cerca: %v %s", ok, m)
+	}
+	e.ble.visto = time.Now().Add(-time.Minute)
+	if ok, _ := e.Cerca(); ok {
+		t.Fatal("una baliza vieja no cuenta")
+	}
+	e.anotarBLE(-99)
+	if ok, _, _ := e.BleCerca(); ok {
+		t.Fatal("señal bajo el mínimo (-90) no cuenta")
+	}
+}

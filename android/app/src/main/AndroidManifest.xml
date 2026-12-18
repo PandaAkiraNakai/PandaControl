@@ -22,6 +22,11 @@
          portapapeles en segundo plano (mismo truco que KDE Connect).
          QUERY_ALL_PACKAGES: nombre e ícono de la app de cada notificación. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- Baliza Bluetooth de proximidad (el PC la escucha). Solo emite: no
+         busca ni se conecta a nada. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission
         android:name="android.permission.READ_LOGS"
         tools:ignore="ProtectedPermissions" />

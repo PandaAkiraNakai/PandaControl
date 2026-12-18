@@ -546,6 +546,15 @@ class PandaApi(
             total
         }
 
+    /** Clave de la baliza Bluetooth de proximidad; null si el PC no la tiene. */
+    suspend fun enlaceClaveBle(): ByteArray? {
+        val resp = client.get(url("/api/v1/enlace/ble"))
+        if (!resp.status.isSuccess()) return null
+        val hex = Regex("\"clave\":\\s*\"([0-9a-f]+)\"").find(resp.body<String>())?.groupValues?.get(1)
+            ?: return null
+        return ByteArray(hex.length / 2) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+    }
+
     /** Carátula local (file://) del reproductor del PC; null si no hay. */
     suspend fun enlaceArte(player: String): ByteArray? {
         val p = java.net.URLEncoder.encode(player, "UTF-8")

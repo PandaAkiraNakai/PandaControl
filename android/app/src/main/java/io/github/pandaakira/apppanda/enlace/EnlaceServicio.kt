@@ -71,6 +71,7 @@ class EnlaceServicio(private val ctx: Context, private val scope: CoroutineScope
     private val llamadas = LlamadaVigia(ctx, app)
     private val clipVigia = PortapapelesVigia(ctx, app)
     private val media = MediaPc(ctx, hub)
+    private val baliza = BalizaBle(ctx, hub)
 
     /** Tras stop() no se atiende nada más (eventos en cola, vigías). */
     @Volatile private var detenido = false
@@ -80,6 +81,7 @@ class EnlaceServicio(private val ctx: Context, private val scope: CoroutineScope
         estado.start()
         llamadas.start()
         clipVigia.start()
+        baliza.start()
     }
 
     /** Vuelve a leer los ajustes y permisos de los vigías (desde Ajustes). */
@@ -93,6 +95,7 @@ class EnlaceServicio(private val ctx: Context, private val scope: CoroutineScope
 
     fun stop() {
         detenido = true
+        baliza.stop()
         estado.stop()
         llamadas.stop()
         clipVigia.stop()
@@ -108,6 +111,7 @@ class EnlaceServicio(private val ctx: Context, private val scope: CoroutineScope
         when (evt.type) {
             "hello" -> {
                 estado.reportarA(p)
+                baliza.pedirClave(p)
                 // Llamada en curso: que el PC (recién reconectado) lo sepa.
                 llamadas.reportarA(p)
                 // El replay que sigue al hello trae los reproductores vigentes.

@@ -105,7 +105,15 @@ func subredesLocales() []*net.IPNet {
 // Cerca dice si el celu está en la misma red local que el PC (y conectado
 // al daemon ahora mismo), con el motivo.
 func (e *Enlace) Cerca() (bool, string) {
-	return e.cerca(subredesLocales())
+	ok, motivo := e.cerca(subredesLocales())
+	if ok {
+		return ok, motivo
+	}
+	// Bluetooth: cubre el celu en casa sin Wi-Fi (o con la red caída).
+	if b, rssi, _ := e.BleCerca(); b {
+		return true, fmt.Sprintf("baliza Bluetooth a %d dBm", rssi)
+	}
+	return false, motivo
 }
 
 func (e *Enlace) cerca(redes []*net.IPNet) (bool, string) {
@@ -151,7 +159,15 @@ func (e *Enlace) EstadoObj() *pyjson.Obj {
 	if c.Bateria >= 0 && !c.Visto.IsZero() {
 		bat = c.Bateria
 	}
+	bleOk, bleRSSI, bleVisto := e.BleCerca()
+	var bleR, bleV any
+	if !bleVisto.IsZero() {
+		bleR, bleV = int(bleRSSI), bleVisto.Unix()
+	}
 	return pyjson.New(
+		"ble_cerca", bleOk,
+		"ble_rssi", bleR,
+		"ble_visto", bleV,
 		"nombre", c.Nombre,
 		"conectado", e.pub.SubscriberCount() > 0,
 		"bateria", bat,

@@ -59,6 +59,8 @@ type Enlace struct {
 	pausadosLlamada []string
 	// Estado MPRIS conocido por reproductor (para el replay y el arte).
 	media map[string]*pyjson.Obj
+	// ble es la última detección de la baliza Bluetooth del celu.
+	ble bleEstado
 	// ritmo limita acciones que se pueden disparar en ráfaga desde la red.
 	ritmo limitador
 	// llamadaMu serializa Llamada (comprobar + pausar era no atómico).
@@ -139,6 +141,7 @@ func (e *Enlace) Start() error {
 		go e.vigiaPortapapeles()
 	}
 	go e.vigiaMedia()
+	go e.vigiaBLE()
 	go e.limpieza()
 	return e.startSocket()
 }

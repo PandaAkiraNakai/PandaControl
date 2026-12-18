@@ -67,6 +67,7 @@ fun EnlaceCard(app: PandaApp) {
     var logsOk by remember { mutableStateOf(PortapapelesVigia.tieneReadLogs(ctx)) }
     var overlayOk by remember { mutableStateOf(PortapapelesVigia.tieneOverlay(ctx)) }
     var telOk by remember { mutableStateOf(telefonoOk()) }
+    var bleOk by remember { mutableStateOf(io.github.pandaakira.apppanda.enlace.BalizaBle.permitido(ctx)) }
     var verApps by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner) {
@@ -78,6 +79,7 @@ fun EnlaceCard(app: PandaApp) {
                 overlayOk = PortapapelesVigia.tieneOverlay(ctx)
                 // Recién se dio el permiso: arrancar el vigía sin reiniciar la app.
                 if (!antesClip && logsOk && overlayOk) app.enlaceServicio?.reiniciarVigias()
+                bleOk = io.github.pandaakira.apppanda.enlace.BalizaBle.permitido(ctx)
                 val antes = telOk
                 telOk = telefonoOk()
                 if (telOk && !antes) app.enlaceServicio?.reiniciarVigias()
@@ -158,6 +160,17 @@ fun EnlaceCard(app: PandaApp) {
         Permiso("Estado de las llamadas", telOk) {
             @Suppress("DEPRECATION")
             (ctx as? Activity)?.requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 1)
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Baliza Bluetooth de proximidad: el PC sabe que estás cerca aunque el celu no use el Wi-Fi.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Permiso("Dispositivos cercanos (Bluetooth)", bleOk) {
+            @Suppress("DEPRECATION")
+            (ctx as? Activity)?.requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE), 2)
         }
 
         Spacer(Modifier.height(12.dp))

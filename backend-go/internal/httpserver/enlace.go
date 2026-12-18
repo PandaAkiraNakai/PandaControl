@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -92,6 +93,17 @@ func (q *req) enlaceGet() bool {
 		return true
 	}
 	switch {
+	case path == "/api/v1/enlace/ble":
+		// La clave de la baliza: solo para el celu (token completo; los
+		// limitados no tienen esta ruta).
+		clave := e.ClaveBLE()
+		if clave == nil {
+			q.errResp(404, "baliza Bluetooth no configurada ([enlace].ble_clave)")
+			q.audit(path, 404)
+			return true
+		}
+		q.sendJSON(200, pyjson.New("uuid", enlace.BleUUID, "clave", hex.EncodeToString(clave)))
+		q.audit(path, 200)
 	case path == "/api/v1/enlace/celu":
 		q.sendJSON(200, e.EstadoObj())
 		q.audit(path, 200)
