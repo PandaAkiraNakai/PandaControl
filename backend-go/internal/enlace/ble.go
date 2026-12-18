@@ -23,11 +23,12 @@ import (
 const BleUUID = "8a1f0f3c-5d6e-4b2a-9c7d-50616e646121"
 
 const (
-	// Con audio Bluetooth activo la radio de la torre recibe la baliza pocas
-	// veces por minuto: una detección vale 75 s para no parpadear.
-	bleVentanaVista = 75 * time.Second
-	bleEscaneo      = 8 * time.Second  // escaneo activo...
-	blePausa        = 12 * time.Second // ...y pausa (no estorbar al audio BT)
+	// Con la baliza cada 250 ms y escaneo 10 s de cada 15, la torre (con
+	// audio Bluetooth activo) la ve al menos cada ~20 s: una detección vale
+	// 40 s (el doble) para no parpadear.
+	bleVentanaVista = 40 * time.Second
+	bleEscaneo      = 10 * time.Second // escaneo activo...
+	blePausa        = 5 * time.Second  // ...y pausa (no estorbar al audio BT)
 )
 
 type bleEstado struct {
