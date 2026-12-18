@@ -32,6 +32,7 @@ class EnlaceHub(private val app: PandaApp) {
 
     suspend fun perfiles(): List<Profile> = app.repository.perfilesEnlace.first()
 
+    @Synchronized
     fun api(p: Profile): PandaApi {
         val k = "${p.id}|${p.baseUrl}|${p.token}"
         return apis.getOrPut(k) {
@@ -71,7 +72,7 @@ class EnlaceHub(private val app: PandaApp) {
 
     /** Manda un texto del celu a los PCs (si no es eco de lo que llegó de uno). */
     fun mandarPortapapeles(texto: String, forzar: Boolean = false) {
-        if (texto.isEmpty() || texto.length > 1_000_000) return
+        if (texto.isBlank() || texto.length > 1_000_000) return
         if (!forzar && (texto == ultimoClipRemoto || texto == ultimoClipEnviado)) return
         ultimoClipEnviado = texto
         aTodosAsync { _, api -> api.enlacePortapapeles(texto) }

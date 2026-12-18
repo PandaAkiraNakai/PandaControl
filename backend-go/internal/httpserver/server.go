@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	"unicode/utf8"
 
@@ -401,7 +402,7 @@ func Start(api *API, broker *EventBroker, o Options) (*Server, error) {
 		ErrorLog:          nil,
 	}
 	go func() {
-		if err := s.srv.Serve(s.ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := s.srv.Serve(tcpVivo{s.ln}); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logf("[http] serve: %v", err)
 		}
 	}()
@@ -423,6 +424,29 @@ func pyBool(b bool) string {
 		return "True"
 	}
 	return "False"
+}
+
+// tcpVivo pone keepalive y TCP_USER_TIMEOUT a cada conexión: un cliente que
+// desaparece sin cerrar (celu sin red, PC suspendido del otro lado) se
+// detecta en ~1 min en vez de los 15-30 min de las retransmisiones. Sin esto
+// el SSE muerto seguía contando como "celu conectado" (proximidad, avisos).
+type tcpVivo struct{ net.Listener }
+
+func (l tcpVivo) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if err != nil {
+		return c, err
+	}
+	if tc, ok := c.(*net.TCPConn); ok {
+		_ = tc.SetKeepAliveConfig(net.KeepAliveConfig{Enable: true, Idle: 30 * time.Second,
+			Interval: 10 * time.Second, Count: 3})
+		if raw, err := tc.SyscallConn(); err == nil {
+			_ = raw.Control(func(fd uintptr) {
+				_ = syscall.SetsockoptInt(int(fd), syscall.IPPROTO_TCP, 0x12 /* TCP_USER_TIMEOUT */, 60_000)
+			})
+		}
+	}
+	return c, nil
 }
 
 // Port es el puerto real (útil con port 0 en tests).

@@ -708,6 +708,9 @@ func (q *req) handleSudoWait(path string) {
 
 // ─── SSE ─────────────────────────────────────────────────────────────────────
 
+// maxSuscriptores es el tope de conexiones SSE simultáneas.
+const maxSuscriptores = 16
+
 func (q *req) streamEvents() {
 	h := q.w.Header()
 	h.Set("Content-Type", "text/event-stream; charset=utf-8")
@@ -720,6 +723,11 @@ func (q *req) streamEvents() {
 	q.audit("/api/v1/events", 200)
 
 	broker := q.s.broker
+	// Tope de suscriptores: el SSE lo abre el celu (uno por perfil) y poco más.
+	if broker.SubscriberCount() >= maxSuscriptores {
+		_, _ = q.w.Write([]byte("event: error\ndata: {\"error\": \"demasiadas conexiones\"}\n\n"))
+		return
+	}
 	sub := broker.Subscribe()
 	defer broker.Unsubscribe(sub)
 

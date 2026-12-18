@@ -27,6 +27,12 @@ class CompartirActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Recreada (p. ej. tras girar): el envío ya está en curso o se
+        // canceló; no volver a empezar.
+        if (savedInstanceState != null) {
+            finish()
+            return
+        }
         val uris = urisDe(intent)
         val texto = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim().orEmpty()
         if (uris.isEmpty() && texto.isEmpty()) {
@@ -41,7 +47,8 @@ class CompartirActivity : Activity() {
                     Toast.makeText(this@CompartirActivity, "No hay PCs configurados en Panda Control", Toast.LENGTH_LONG).show()
                     finish()
                 }
-                pcs.size == 1 -> enviar(pcs, uris, texto)
+                // Siempre se confirma, también con un solo PC: otra app del celu
+                // no puede usar esta actividad para mandar cosas sin que lo veas.
                 else -> elegir(pcs, uris, texto)
             }
         }
@@ -59,19 +66,31 @@ class CompartirActivity : Activity() {
         else -> emptyList()
     }
 
+    private fun vivo() = !isFinishing && !isDestroyed
+
     private fun elegir(pcs: List<Profile>, uris: List<Uri>, texto: String) {
-        val nombres = pcs.map { it.name.ifBlank { it.baseUrl } } + "Todos"
+        if (!vivo()) return
+        val que = when {
+            uris.isNotEmpty() -> "${uris.size} archivo(s)"
+            Regex("^https?://\\S+$").matches(texto) -> "Abrir enlace: ${texto.take(80)}"
+            else -> "Copiar texto: ${texto.take(80)}"
+        }
+        val origen = referrer?.host?.let { " (desde $it)" }.orEmpty()
+        val nombres = pcs.map { it.name.ifBlank { it.baseUrl } } + (if (pcs.size > 1) listOf("Todos") else emptyList())
         dialogo = AlertDialog.Builder(this)
-            .setTitle("Enviar a…")
-            .setItems(nombres.toTypedArray()) { _, i ->
+            .setTitle("Enviar al PC$origen")
+            .setMessage(null)
+            .setItems(nombres.map { "$it — $que" }.toTypedArray()) { _, i ->
                 enviar(if (i == pcs.size) pcs else listOf(pcs[i]), uris, texto)
             }
+            .setNegativeButton("Cancelar") { _, _ -> finish() }
             .setOnCancelListener { finish() }
             .show()
     }
 
     private fun enviar(pcs: List<Profile>, uris: List<Uri>, texto: String) {
         val destino = if (pcs.size == 1) pcs[0].name.ifBlank { "el PC" } else "tus PCs"
+        if (!vivo()) return
         dialogo = AlertDialog.Builder(this)
             .setTitle("Enviando a $destino…")
             .setMessage(if (uris.isNotEmpty()) "${uris.size} archivo(s)" else texto.take(120))
@@ -99,6 +118,7 @@ class CompartirActivity : Activity() {
                 }
             }
             withContext(Dispatchers.Main) {
+                if (isDestroyed) return@withContext
                 val msg = when {
                     ok == total && uris.isNotEmpty() -> "Enviado a $destino (Descargas)"
                     ok == total && Regex("^https?://\\S+$").matches(texto) -> "Abierto en $destino"

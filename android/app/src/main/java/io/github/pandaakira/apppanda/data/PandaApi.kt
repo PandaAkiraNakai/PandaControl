@@ -145,7 +145,9 @@ class PandaApi(
             config {
                 retryOnConnectionFailure(true)
                 connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
-                readTimeout(0, java.util.concurrent.TimeUnit.MILLISECONDS)
+                // El backend manda un latido cada ~25 s: sin nada en 75 s la
+                // conexión está muerta (PC suspendido, red caída) y se rehace.
+                readTimeout(75, java.util.concurrent.TimeUnit.SECONDS)
                 writeTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
             }
         }
@@ -478,7 +480,7 @@ class PandaApi(
     }
 
     suspend fun mediaAction(player: String, act: String) =
-        action("/api/v1/media/$player/$act")
+        action("/api/v1/media/${java.net.URLEncoder.encode(player, "UTF-8").replace("+", "%20")}/$act")
 
     // ─── Enlace (reemplazo de KDE Connect) ──────────────────────────────────
     private suspend fun enlacePost(path: String, body: Any? = null): Boolean =

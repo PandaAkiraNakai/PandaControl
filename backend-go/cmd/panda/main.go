@@ -81,12 +81,15 @@ func candidatos() []string {
 	if p := os.Getenv("PANDA_SOCKET"); p != "" {
 		return []string{p}
 	}
+	// Solo el socket del sistema y el del propio usuario (no se buscan los de
+	// otros usuarios). Root, en un PC con el agente de usuario, usa
+	// PANDA_SOCKET o el /run/user/<uid> del dueño de la sesión.
 	c := []string{"/run/apppanda/enlace.sock"}
-	if rt := os.Getenv("XDG_RUNTIME_DIR"); rt != "" {
-		c = append(c, filepath.Join(rt, "apppanda", "enlace.sock"))
+	rt := os.Getenv("XDG_RUNTIME_DIR")
+	if rt == "" {
+		rt = fmt.Sprintf("/run/user/%d", os.Getuid())
 	}
-	more, _ := filepath.Glob("/run/user/*/apppanda/enlace.sock")
-	return append(c, more...)
+	return append(c, filepath.Join(rt, "apppanda", "enlace.sock"))
 }
 
 func conectar() (*net.UnixConn, error) {
@@ -117,8 +120,19 @@ func pedir(p enlace.Peticion, fds []int) (*enlace.Respuesta, error) {
 	if len(fds) > 0 {
 		oob = syscall.UnixRights(fds...)
 	}
-	if _, _, err := c.WriteMsgUnix(b, oob, nil); err != nil {
+	// Un socket stream puede aceptar solo parte del mensaje: los descriptores
+	// van con el primer tramo y el resto se manda con Write (antes, un texto
+	// de más de ~200 KB quedaba a medias y el daemon esperaba 30 s).
+	n, _, err := c.WriteMsgUnix(b, oob, nil)
+	if err != nil {
 		return nil, err
+	}
+	for n < len(b) {
+		m, err := c.Write(b[n:])
+		if err != nil {
+			return nil, err
+		}
+		n += m
 	}
 	var r enlace.Respuesta
 	if err := json.NewDecoder(c).Decode(&r); err != nil {
@@ -229,18 +243,34 @@ func enviar(args []string) error {
 		if err != nil {
 			return err
 		}
+		if st.IsDir() {
+			return fmt.Errorf("%s es una carpeta (las carpetas no se mandan)", a)
+		}
 		if !st.Mode().IsRegular() {
-			return fmt.Errorf("%s no es un archivo (las carpetas no se mandan)", a)
+			return fmt.Errorf("%s no es un archivo normal", a)
 		}
 		fds = append(fds, int(f.Fd()))
 		nombres = append(nombres, filepath.Base(a))
 	}
-	r, err := pedir(enlace.Peticion{Cmd: "enviar", Nombres: nombres}, fds)
-	if err != nil {
-		return err
+	// De a lotes: el daemon acepta hasta 64 descriptores por petición.
+	const lote = 50
+	total, conectado := 0, true
+	for i := 0; i < len(fds); i += lote {
+		j := min(i+lote, len(fds))
+		r, err := pedir(enlace.Peticion{Cmd: "enviar", Nombres: nombres[i:j]}, fds[i:j])
+		if err != nil {
+			if total > 0 {
+				return fmt.Errorf("%w (ya se habían ofrecido %d)", err, total)
+			}
+			return err
+		}
+		total += len(r.IDs)
+		if r.Entregado != nil && !*r.Entregado {
+			conectado = false
+		}
 	}
-	fmt.Printf("%d archivo(s) ofrecido(s) al celu (disponibles 1 h).\n", len(r.IDs))
-	if r.Entregado != nil && !*r.Entregado {
+	fmt.Printf("%d archivo(s) ofrecido(s) al celu (disponibles 1 h).\n", total)
+	if !conectado {
 		fmt.Fprintln(os.Stderr, "El celu no está conectado: los bajará al reconectar.")
 	}
 	return nil

@@ -53,10 +53,11 @@ func (e *Enlace) ActualizarCelu(nombre string, bateria int, cargando bool, ips [
 			c.avisoLleno, avisarLleno = true, true
 		}
 		c.Bateria = bateria
-	} else {
-		c.Bateria = -1
+		c.Cargando = cargando
 	}
-	c.Cargando = cargando
+	// Sin batería en el reporte (el celu aún no la conocía): se conserva la
+	// última conocida. Los reportes llegan en paralelo y uno sin dato podía
+	// pisar al bueno.
 	if ips != nil {
 		c.IPs = limpias
 	}
@@ -166,6 +167,9 @@ func (e *Enlace) EstadoObj() *pyjson.Obj {
 
 // SonarCelu hace sonar el celu. Devuelve false si no está conectado.
 func (e *Enlace) SonarCelu() bool {
+	if !e.ritmo.permite("sonar-celu", 3, time.Minute) {
+		return false
+	}
 	if e.pub.SubscriberCount() == 0 {
 		return false
 	}
@@ -176,6 +180,9 @@ func (e *Enlace) SonarCelu() bool {
 
 // SonarPC hace sonar el PC unos segundos (el celu lo está buscando).
 func (e *Enlace) SonarPC() string {
+	if !e.ritmo.permite("sonar-pc", 1, 15*time.Second) {
+		return "espera unos segundos antes de volver a hacerlo sonar"
+	}
 	if !haySesion() {
 		return "sin sesión gráfica"
 	}
@@ -202,6 +209,8 @@ func (e *Enlace) SonarPC() string {
 // Llamada pausa la música que suena cuando entra o empieza una llamada y la
 // reanuda al colgar (solo los reproductores que pausó).
 func (e *Enlace) Llamada(estado string) string {
+	e.llamadaMu.Lock()
+	defer e.llamadaMu.Unlock()
 	switch estado {
 	case "sonando", "en_curso":
 		e.mu.Lock()
@@ -222,8 +231,20 @@ func (e *Enlace) Llamada(estado string) string {
 		e.mu.Lock()
 		e.pausadosLlamada = pausados
 		e.mu.Unlock()
+		// Si el "libre" se pierde (celu sin datos al colgar), reanudar igual
+		// a las 2 h para que la música no quede pausada para siempre.
+		if len(pausados) > 0 {
+			if e.llamadaTimer != nil {
+				e.llamadaTimer.Stop()
+			}
+			e.llamadaTimer = time.AfterFunc(2*time.Hour, func() { e.Llamada("libre") })
+		}
 		e.log("enlace_llamada", "estado", estado, "pausados", len(pausados))
 	case "libre":
+		if e.llamadaTimer != nil {
+			e.llamadaTimer.Stop()
+			e.llamadaTimer = nil
+		}
 		e.mu.Lock()
 		pausados := e.pausadosLlamada
 		e.pausadosLlamada = nil

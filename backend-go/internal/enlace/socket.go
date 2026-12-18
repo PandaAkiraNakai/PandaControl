@@ -46,6 +46,10 @@ func (e *Enlace) SocketPath() string {
 	return filepath.Join(rt, "apppanda", "enlace.sock")
 }
 
+// maxFDs es cuántos archivos acepta una sola petición de `enviar` (el CLI
+// manda de a lotes de este tamaño).
+const maxFDs = 64
+
 func itoa(n int) string {
 	b, _ := json.Marshal(n)
 	return string(b)
@@ -111,7 +115,7 @@ func (e *Enlace) atender(c *net.UnixConn) {
 	}
 	// Lee la línea JSON junto con los descriptores que vengan adjuntos.
 	buf := make([]byte, 256*1024)
-	oob := make([]byte, syscall.CmsgSpace(64*4))
+	oob := make([]byte, syscall.CmsgSpace(maxFDs*4))
 	var linea []byte
 	var fds []int
 	for {

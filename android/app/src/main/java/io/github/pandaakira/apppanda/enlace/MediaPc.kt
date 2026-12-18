@@ -31,6 +31,22 @@ import java.net.URL
  */
 class MediaPc(private val ctx: Context, private val hub: EnlaceHub) {
 
+    private companion object {
+        const val MAX_ARTE = 5 * 1024 * 1024
+
+        fun leerConTope(input: java.io.InputStream): ByteArray? {
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(32 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                out.write(buf, 0, n)
+                if (out.size() > MAX_ARTE) return null
+            }
+            return out.toByteArray()
+        }
+    }
+
     private class Estado(
         val player: String,
         val status: String,
@@ -185,13 +201,18 @@ class MediaPc(private val ctx: Context, private val hub: EnlaceHub) {
         hub.scope.launch(Dispatchers.IO) {
             val bytes = runCatching {
                 when {
-                    url.startsWith("http://") || url.startsWith("https://") -> {
+                    // Solo https y con tope: la URL la decide el PC (o lo que
+                    // suena en él) y el celu no debe bajar cualquier cosa.
+                    url.startsWith("https://") -> {
                         val c = URL(url).openConnection() as HttpURLConnection
                         c.connectTimeout = 8_000
                         c.readTimeout = 8_000
-                        c.inputStream.use { it.readBytes() }
+                        c.instanceFollowRedirects = false
+                        if (c.contentLengthLong > MAX_ARTE) null
+                        else c.inputStream.use { leerConTope(it) }
                     }
                     url.startsWith("file://") -> hub.api(s.profile).enlaceArte(e.player)
+                        ?.takeIf { it.size <= MAX_ARTE }
                     else -> null
                 }
             }.getOrNull() ?: return@launch
@@ -209,6 +230,15 @@ class MediaPc(private val ctx: Context, private val hub: EnlaceHub) {
                 publicar(s, actual)
             }
         }
+    }
+
+    /** El PC se desconectó o se reconectó: sus reproductores ya no valen
+     *  (el replay del hello trae los vigentes). Siempre en el hilo principal. */
+    fun limpiar(profileId: String) {
+        val s = sesiones.remove(profileId) ?: return
+        s.session.isActive = false
+        s.session.release()
+        cancelar(s.profile)
     }
 
     fun liberar() {

@@ -42,6 +42,8 @@ class NotifListener : NotificationListenerService() {
         if (sbn.packageName == packageName) return
         if (sbn.isOngoing || n.flags and Notification.FLAG_ONGOING_EVENT != 0) return
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        // Las que la app marcó como secretas no salen del celu.
+        if (n.visibility == Notification.VISIBILITY_SECRET) return
         if (n.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) return
         val ex = n.extras ?: return
         if (ex.containsKey(Notification.EXTRA_MEDIA_SESSION)) return

@@ -84,14 +84,20 @@ class PortapapelesVigia(private val ctx: Context, private val app: PandaApp) {
         while (hilo === Thread.currentThread()) {
             val desde = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
             val p = runCatching {
-                Runtime.getRuntime().exec(arrayOf("logcat", "-T", desde, "ClipboardService:E", "*:S"))
+                Runtime.getRuntime().exec(arrayOf("logcat", "-v", "uid", "-T", desde, "ClipboardService:E", "*:S"))
             }.getOrNull() ?: return
             proceso = p
             runCatching {
                 p.inputStream.bufferedReader().useLines { lines ->
                     for (line in lines) {
                         if (hilo !== Thread.currentThread()) break
-                        if (line.contains(pkg)) lanzarLectura()
+                        // Con -v uid el tercer campo es el UID de quien escribió
+                        // la línea: solo vale la de system_server (1000); otra
+                        // app podría escribir el mismo texto en logcat.
+                        val uid = line.trim().split(Regex("\\s+")).getOrNull(2)
+                        if ((uid == "1000" || uid == "system") && line.contains("Denying clipboard access to $pkg")) {
+                            lanzarLectura()
+                        }
                     }
                 }
             }

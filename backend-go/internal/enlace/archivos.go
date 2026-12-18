@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 	"unicode/utf8"
 
@@ -54,7 +55,10 @@ func (e *Enlace) ordenSalida() []*Saliente {
 func nombreSeguro(n string) string {
 	n = filepath.Base(strings.ReplaceAll(n, "\\", "/"))
 	n = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f || r == '/' {
+		// Controles, '/' y marcas de dirección (RLO y compañía disfrazaban
+		// "foto‮gpj.exe" como "fotoexe.jpg").
+		if r < 0x20 || r == 0x7f || r == '/' || (r >= 0x202A && r <= 0x202E) ||
+			(r >= 0x2066 && r <= 0x2069) || r == 0x200E || r == 0x200F || r == 0x061C {
 			return -1
 		}
 		return r
@@ -108,6 +112,10 @@ func (e *Enlace) Saliente(id string) *Saliente {
 	if s == nil || time.Now().After(s.Expira) {
 		return nil
 	}
+	// Una descarga en curso no debe quedarse sin archivo porque venció justo.
+	if min := time.Now().Add(30 * time.Minute); s.Expira.Before(min) {
+		s.Expira = min
+	}
 	return s
 }
 
@@ -147,6 +155,14 @@ func (e *Enlace) Recibir(nombre string, r io.Reader, largo int64) (string, error
 	dir := e.Descargas()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
+	}
+	// Deja siempre al menos 2 GiB libres en el disco.
+	var fs syscall.Statfs_t
+	if err := syscall.Statfs(dir, &fs); err == nil {
+		libre := int64(fs.Bavail) * int64(fs.Bsize)
+		if largo > libre-(2<<30) {
+			return "", fmt.Errorf("no hay espacio suficiente en %s", dir)
+		}
 	}
 	tmp, err := os.CreateTemp(dir, ".panda-*.part")
 	if err != nil {

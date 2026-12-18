@@ -49,7 +49,10 @@ data class ProfileEvent(val profile: Profile, val evt: SseEvent)
 /** Tipos de evento del Enlace, que llegan de TODOS los PCs (no solo del
  *  activo). "hello" avisa que un PC se (re)conectó: el celu le reenvía su
  *  estado (batería, red) porque el daemon pudo haberse reiniciado. */
-val ENLACE_TIPOS = setOf("hello", "aviso", "portapapeles", "archivo", "sonar", "media_estado")
+val ENLACE_TIPOS = setOf("hello", "aviso", "portapapeles", "archivo", "sonar", "media_estado", DESCONECTADO)
+
+/** Evento sintético: se cayó el SSE de un PC (sus reproductores ya no valen). */
+const val DESCONECTADO = "__desconectado__"
 
 /** Singleton liviano que mantiene el API del PC activo y los streams SSE de
  *  todos los PCs configurados. */
@@ -220,6 +223,7 @@ class PandaRepository(
                         _lastError.value = "conn: ${e.message?.take(80) ?: e::class.simpleName}"
                     }
                 }
+                trySend(ProfileEvent(p, SseEvent(type = DESCONECTADO)))
                 delay(backoffMs)
                 backoffMs = (backoffMs * 2).coerceAtMost(30_000)
             }

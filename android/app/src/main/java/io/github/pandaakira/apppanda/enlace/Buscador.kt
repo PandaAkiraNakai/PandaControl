@@ -53,6 +53,11 @@ object Buscador {
                 start()
             }
         }.getOrNull()
+        if (player == null && am != null && volumenPrevio >= 0) {
+            // No se pudo reproducir: devolver el volumen como estaba.
+            runCatching { am.setStreamVolume(AudioManager.STREAM_ALARM, volumenPrevio, 0) }
+            volumenPrevio = -1
+        }
         handler.postDelayed(corte, 60_000)
 
         val detener = PendingIntent.getBroadcast(

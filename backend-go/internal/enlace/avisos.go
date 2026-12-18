@@ -27,6 +27,13 @@ func (a *Aviso) obj(host string) *pyjson.Obj {
 		"hostname", host, "created", a.Creado.Unix())
 }
 
+// objReplay lleva además "ts" con la hora real del aviso (si no, el celu
+// mostraba la hora de la reconexión).
+func (a *Aviso) objReplay(host string) *pyjson.Obj {
+	return pyjson.New("type", "aviso", "ts", a.Creado.Unix(), "id", a.ID, "title", a.Titulo,
+		"body", a.Texto, "hostname", host, "created", a.Creado.Unix())
+}
+
 // Avisar encola un aviso y lo publica. Devuelve el aviso y si había alguien
 // conectado para recibirlo en el momento (si no, sale al reconectar).
 func (e *Enlace) Avisar(titulo, texto string) (*Aviso, bool) {
@@ -74,9 +81,7 @@ func (e *Enlace) Replay() []Evento {
 	defer e.mu.Unlock()
 	var out []Evento
 	for _, a := range e.avisos {
-		p := a.obj(e.host)
-		p.Set("type", "aviso")
-		out = append(out, Evento{"aviso", p})
+		out = append(out, Evento{"aviso", a.objReplay(e.host)})
 	}
 	for _, s := range e.ordenSalida() {
 		if !s.Bajado {

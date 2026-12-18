@@ -3,6 +3,7 @@ package enlace
 import (
 	"bufio"
 	"context"
+	"io"
 	"net/url"
 	"os"
 	"os/exec"
@@ -169,9 +170,35 @@ func (e *Enlace) ArteLocal(player string) string {
 		strings.HasSuffix(low, ".jpeg") || strings.HasSuffix(low, ".webp")) {
 		return ""
 	}
-	st, err := os.Stat(p)
-	if err != nil || !st.Mode().IsRegular() || st.Size() > 8<<20 {
+	// Lstat: un symlink con nombre .png podía servir cualquier archivo legible.
+	st, err := os.Lstat(p)
+	if err != nil || !st.Mode().IsRegular() || st.Size() > 8<<20 || st.Size() < 12 {
+		return ""
+	}
+	if !esImagen(p) {
 		return ""
 	}
 	return p
+}
+
+// esImagen revisa los bytes mágicos de PNG, JPEG o WebP.
+func esImagen(p string) bool {
+	f, err := os.Open(p)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	var b [12]byte
+	if _, err := io.ReadFull(f, b[:]); err != nil {
+		return false
+	}
+	switch {
+	case b[0] == 0x89 && string(b[1:4]) == "PNG":
+		return true
+	case b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF:
+		return true
+	case string(b[0:4]) == "RIFF" && string(b[8:12]) == "WEBP":
+		return true
+	}
+	return false
 }

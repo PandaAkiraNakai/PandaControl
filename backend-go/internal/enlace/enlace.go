@@ -59,6 +59,39 @@ type Enlace struct {
 	pausadosLlamada []string
 	// Estado MPRIS conocido por reproductor (para el replay y el arte).
 	media map[string]*pyjson.Obj
+	// ritmo limita acciones que se pueden disparar en ráfaga desde la red.
+	ritmo limitador
+	// llamadaMu serializa Llamada (comprobar + pausar era no atómico).
+	llamadaMu sync.Mutex
+	// llamadaTimer reanuda solo si el "libre" nunca llega.
+	llamadaTimer *time.Timer
+}
+
+// limitador es un tope simple de eventos por ventana, por clave.
+type limitador struct {
+	mu sync.Mutex
+	m  map[string][]time.Time
+}
+
+func (l *limitador) permite(clave string, max int, ventana time.Duration) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.m == nil {
+		l.m = map[string][]time.Time{}
+	}
+	now := time.Now()
+	keep := l.m[clave][:0]
+	for _, t := range l.m[clave] {
+		if now.Sub(t) < ventana {
+			keep = append(keep, t)
+		}
+	}
+	if len(keep) >= max {
+		l.m[clave] = keep
+		return false
+	}
+	l.m[clave] = append(keep, now)
+	return true
 }
 
 // New arma el Enlace. No arranca nada: ver Start.

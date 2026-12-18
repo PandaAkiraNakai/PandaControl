@@ -73,8 +73,11 @@ fun EnlaceCard(app: PandaApp) {
         val obs = LifecycleEventObserver { _, ev ->
             if (ev == Lifecycle.Event.ON_RESUME) {
                 listenerOk = NotifListener.permitido(ctx)
+                val antesClip = logsOk && overlayOk
                 logsOk = PortapapelesVigia.tieneReadLogs(ctx)
                 overlayOk = PortapapelesVigia.tieneOverlay(ctx)
+                // Recién se dio el permiso: arrancar el vigía sin reiniciar la app.
+                if (!antesClip && logsOk && overlayOk) app.enlaceServicio?.reiniciarVigias()
                 val antes = telOk
                 telOk = telefonoOk()
                 if (telOk && !antes) app.enlaceServicio?.reiniciarVigias()

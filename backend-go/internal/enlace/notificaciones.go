@@ -7,6 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
+	"strings"
+	"time"
 )
 
 // NotifCelu es una notificación que llegó del celu.
@@ -41,6 +44,7 @@ func (e *Enlace) iconoPNG(paquete, b64 string) string {
 	if _, err := os.Stat(p); err == nil {
 		return p
 	}
+	podarDir(dir, 300)
 	if err := os.WriteFile(p, data, 0o600); err != nil {
 		return ""
 	}
@@ -53,12 +57,19 @@ func (e *Enlace) MostrarNotifCelu(n NotifCelu) bool {
 	if !e.sub().Bool("notificaciones", true) || !haySesion() {
 		return false
 	}
-	app := truncRunes(n.App, 60)
-	if app == "" {
-		app = "Celu"
+	if !e.ritmo.permite("notif", 40, time.Minute) {
+		return false
 	}
-	titulo := truncRunes(n.Titulo, 200)
-	texto := truncRunes(n.Texto, 1000)
+	// "Celu · " delante: una app del celu no puede hacerse pasar por los
+	// avisos propios del PC ("Panda Control").
+	app := "Celu"
+	if a := strings.TrimSpace(truncRunes(n.App, 60)); a != "" {
+		app = "Celu · " + a
+	}
+	// Escape de markup: Noctalia no lo interpreta, pero Plasma y otros
+	// servidores de notificaciones sí (enlaces e imágenes en el cuerpo).
+	titulo := escaparMarkup(truncRunes(n.Titulo, 200))
+	texto := escaparMarkup(truncRunes(n.Texto, 1000))
 	if titulo == "" {
 		titulo = app
 	}
@@ -99,4 +110,30 @@ func (e *Enlace) QuitarNotifCelu(clave string) bool {
 		CerrarNotificacion(id)
 	}
 	return ok
+}
+
+var markup = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+
+func escaparMarkup(s string) string { return markup.Replace(s) }
+
+// podarDir deja como máximo max archivos en dir (borra los más viejos).
+func podarDir(dir string, max int) {
+	ents, err := os.ReadDir(dir)
+	if err != nil || len(ents) < max {
+		return
+	}
+	type f struct {
+		p string
+		t time.Time
+	}
+	var fs []f
+	for _, e := range ents {
+		if info, err := e.Info(); err == nil && info.Mode().IsRegular() {
+			fs = append(fs, f{filepath.Join(dir, e.Name()), info.ModTime()})
+		}
+	}
+	sort.Slice(fs, func(i, j int) bool { return fs[i].t.Before(fs[j].t) })
+	for i := 0; i < len(fs)-max+1; i++ {
+		_ = os.Remove(fs[i].p)
+	}
 }

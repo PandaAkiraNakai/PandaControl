@@ -9,6 +9,7 @@ import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import io.github.pandaakira.apppanda.PandaApp
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -39,12 +40,36 @@ class LlamadaVigia(private val ctx: Context, private val app: PandaApp) {
                 }
                 if (e == ultimo) return
                 ultimo = e
-                app.enlace.aTodosAsync { _, api -> api.enlaceLlamada(e) }
+                app.enlace.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    // El "libre" no se puede perder (la música quedaría
+                    // pausada): reintentar a los PCs que no respondieron.
+                    var faltan = app.enlace.perfiles().map { it.id }.toSet()
+                    var intento = 0
+                    while (faltan.isNotEmpty() && intento < 6 && ultimo == e) {
+                        val ok = mutableSetOf<String>()
+                        app.enlace.aTodos { p, api ->
+                            if (p.id !in faltan) return@aTodos true
+                            api.enlaceLlamada(e).also { if (it) synchronized(ok) { ok.add(p.id) } }
+                        }
+                        faltan = faltan - ok
+                        if (faltan.isNotEmpty()) kotlinx.coroutines.delay(10_000L * (intento + 1))
+                        intento++
+                    }
+                }
             }
         }
         runCatching {
             tm.registerTelephonyCallback(ctx.mainExecutor, cb)
             callback = cb
+        }
+    }
+
+    /** Un PC se (re)conectó: si hay una llamada, que pause su música. */
+    fun reportarA(p: io.github.pandaakira.apppanda.data.Profile) {
+        val e = ultimo
+        if (callback == null || e == "libre") return
+        app.enlace.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { app.enlace.api(p).enlaceLlamada(e) }
         }
     }
 

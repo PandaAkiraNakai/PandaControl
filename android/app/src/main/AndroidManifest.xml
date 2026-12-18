@@ -108,6 +108,7 @@
         <activity
             android:name=".enlace.CompartirActivity"
             android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
             android:label="Enviar al PC"
             android:excludeFromRecents="true"
             android:taskAffinity=""

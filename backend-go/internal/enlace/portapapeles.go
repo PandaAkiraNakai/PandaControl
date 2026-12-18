@@ -45,7 +45,8 @@ func leerPortapapeles() (string, bool) {
 		return "", false
 	}
 	txt := t.Stdout
-	if txt == "" || len(txt) > clipMax || !utf8.ValidString(txt) {
+	// Solo espacios o saltos: no vale la pena pisar el portapapeles ajeno.
+	if strings.TrimSpace(txt) == "" || len(txt) > clipMax || !utf8.ValidString(txt) {
 		return "", false
 	}
 	return txt, true
@@ -53,6 +54,9 @@ func leerPortapapeles() (string, bool) {
 
 // EscribirPortapapeles pone en el PC un texto que llegó del celu.
 func (e *Enlace) EscribirPortapapeles(texto string) string {
+	if strings.TrimSpace(texto) == "" {
+		return "texto vacío"
+	}
 	if len(texto) > clipMax {
 		return "texto demasiado largo"
 	}

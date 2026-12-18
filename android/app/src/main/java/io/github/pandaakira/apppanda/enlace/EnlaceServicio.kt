@@ -16,6 +16,7 @@ import io.github.pandaakira.apppanda.PandaApp
 import io.github.pandaakira.apppanda.R
 import io.github.pandaakira.apppanda.data.Profile
 import io.github.pandaakira.apppanda.data.ProfileEvent
+import io.github.pandaakira.apppanda.data.DESCONECTADO
 import io.github.pandaakira.apppanda.data.models.SseEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +72,9 @@ class EnlaceServicio(private val ctx: Context, private val scope: CoroutineScope
     private val clipVigia = PortapapelesVigia(ctx, app)
     private val media = MediaPc(ctx, hub)
 
+    /** Tras stop() no se atiende nada más (eventos en cola, vigías). */
+    @Volatile private var detenido = false
+
     fun start() {
         crearCanales(ctx)
         estado.start()
@@ -80,6 +84,7 @@ class EnlaceServicio(private val ctx: Context, private val scope: CoroutineScope
 
     /** Vuelve a leer los ajustes y permisos de los vigías (desde Ajustes). */
     fun reiniciarVigias() = main.post {
+        if (detenido) return@post
         llamadas.stop()
         clipVigia.stop()
         llamadas.start()
@@ -87,6 +92,7 @@ class EnlaceServicio(private val ctx: Context, private val scope: CoroutineScope
     }
 
     fun stop() {
+        detenido = true
         estado.stop()
         llamadas.stop()
         clipVigia.stop()
@@ -97,14 +103,22 @@ class EnlaceServicio(private val ctx: Context, private val scope: CoroutineScope
     fun mediaAccion(profileId: String, act: String) = main.post { media.accionDesdeNotif(profileId, act) }
 
     fun manejar(pe: ProfileEvent) {
+        if (detenido) return
         val (p, evt) = pe
         when (evt.type) {
-            "hello" -> estado.reportarA(p)
+            "hello" -> {
+                estado.reportarA(p)
+                // Llamada en curso: que el PC (recién reconectado) lo sepa.
+                llamadas.reportarA(p)
+                // El replay que sigue al hello trae los reproductores vigentes.
+                main.post { if (!detenido) media.limpiar(p.id) }
+            }
+            DESCONECTADO -> main.post { if (!detenido) media.limpiar(p.id) }
             "aviso" -> aviso(p, evt)
             "portapapeles" -> portapapeles(p, evt)
             "archivo" -> scope.launch(Dispatchers.IO) { Descargas.bajar(ctx, hub, p, evt) }
             "sonar" -> main.post { Buscador.sonar(ctx, nombrePc(p, evt)) }
-            "media_estado" -> main.post { media.actualizar(p, evt) }
+            "media_estado" -> main.post { if (!detenido) media.actualizar(p, evt) }
         }
     }
 

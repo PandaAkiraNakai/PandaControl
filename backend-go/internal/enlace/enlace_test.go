@@ -232,3 +232,69 @@ func TestSocketAvisarYEnviar(t *testing.T) {
 		t.Fatalf("celu: %+v", r)
 	}
 }
+
+func TestArteNoSigueSymlinksYExigeImagen(t *testing.T) {
+	e := nuevo(t, &pubFalso{}, "")
+	dir := t.TempDir()
+	png := filepath.Join(dir, "a.png")
+	_ = os.WriteFile(png, append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 16)...), 0o600)
+	secreto := filepath.Join(dir, "secreto")
+	_ = os.WriteFile(secreto, []byte("contenido privado de prueba"), 0o600)
+	enlaceFalso := filepath.Join(dir, "b.png")
+	_ = os.Symlink(secreto, enlaceFalso)
+	falso := filepath.Join(dir, "c.png")
+	_ = os.WriteFile(falso, []byte("no soy una imagen, solo texto"), 0o600)
+	for player, ruta := range map[string]string{"ok": png, "link": enlaceFalso, "texto": falso} {
+		e.media[player] = pyjson.New("art_url", "file://"+ruta)
+	}
+	if e.ArteLocal("ok") != png {
+		t.Fatal("un PNG real debe servirse")
+	}
+	if e.ArteLocal("link") != "" {
+		t.Fatal("un symlink no debe servirse")
+	}
+	if e.ArteLocal("texto") != "" {
+		t.Fatal("un .png que no es imagen no debe servirse")
+	}
+}
+
+func TestNombreSinMarcasDeDireccion(t *testing.T) {
+	if got := nombreSeguro("foto\u202Egpj.exe"); got != "fotogpj.exe" {
+		t.Fatalf("RLO no se quitó: %q", got)
+	}
+}
+
+func TestLimitadorYMarkup(t *testing.T) {
+	var l limitador
+	for i := 0; i < 3; i++ {
+		if !l.permite("x", 3, time.Minute) {
+			t.Fatal("dentro del tope debe permitir")
+		}
+	}
+	if l.permite("x", 3, time.Minute) {
+		t.Fatal("pasado el tope debe negar")
+	}
+	if got := escaparMarkup(`<a href="x">hola</a> & más`); got != `&lt;a href="x"&gt;hola&lt;/a&gt; &amp; más` {
+		t.Fatalf("escape: %q", got)
+	}
+}
+
+func TestPortapapelesVacioNoSeEscribe(t *testing.T) {
+	e := nuevo(t, &pubFalso{}, "")
+	if r := e.EscribirPortapapeles(" \n\t"); r != "texto vacío" {
+		t.Fatalf("solo espacios = %q", r)
+	}
+}
+
+func TestEstadoSinBateriaNoPisa(t *testing.T) {
+	e := nuevo(t, &pubFalso{}, "")
+	e.ActualizarCelu("Honor", 77, true, []string{"192.168.1.5"})
+	e.ActualizarCelu("Honor", -1, false, []string{"192.168.1.5"})
+	o := e.EstadoObj()
+	if b, _ := o.Get("bateria"); b != 77 {
+		t.Fatalf("batería = %v, quiero 77", b)
+	}
+	if c, _ := o.Get("cargando"); c != true {
+		t.Fatalf("cargando = %v", c)
+	}
+}
