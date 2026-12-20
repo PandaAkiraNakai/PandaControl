@@ -194,7 +194,7 @@ func TestHTTP(t *testing.T) {
 
 	t.Run("health es público", func(t *testing.T) {
 		r := f.get(t, "/api/v1/health", "")
-		if r.status != 200 || string(r.body) != `{"ok": true, "version": "0.2.0"}` {
+		if r.status != 200 || string(r.body) != `{"ok": true, "version": "0.2.1"}` {
 			t.Fatalf("%d %s", r.status, r.body)
 		}
 	})
@@ -357,7 +357,7 @@ func TestSSEFormatoYReplay(t *testing.T) {
 			}
 		}
 	}
-	if ev, data := readEvent(); ev != "hello" || !strings.Contains(data, `"version": "0.2.0"`) {
+	if ev, data := readEvent(); ev != "hello" || !strings.Contains(data, `"version": "0.2.1"`) {
 		t.Fatal(ev, data)
 	}
 	ev, data := readEvent()

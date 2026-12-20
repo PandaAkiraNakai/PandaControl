@@ -273,7 +273,11 @@ func SteamRunning(cfg *config.Map) *pyjson.Obj {
 	}
 	name := ""
 	for _, g := range system.SteamGames(cfg) {
-		if v, _ := g.Get("appid"); v == appid {
+		// Un juego que no es de Steam figura en RunningAppID con su id
+		// corto, no con el de 64 bits con que se lanza.
+		id, _ := g.Get("appid")
+		short, _ := g.Get("shortcut_id")
+		if id == appid || short == appid {
 			n, _ := g.Get("name")
 			name, _ = n.(string)
 			break

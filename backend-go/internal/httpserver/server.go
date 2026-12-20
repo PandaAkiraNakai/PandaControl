@@ -34,7 +34,7 @@ import (
 )
 
 // Version es la versión que reportan /health y /version.
-const Version = "0.2.0"
+const Version = "0.2.1"
 
 // MaxJSONBodyBytes es el techo para cuerpos JSON (todo salvo la subida de
 // archivos, que tiene su propio límite configurable).

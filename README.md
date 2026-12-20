@@ -41,7 +41,7 @@ PC; si no, no existe para nadie más.
 |---|---|
 | **Status** | CPU, RAM, disco, red, temperaturas, GPUs y estado SMART en vivo. |
 | **Trends** | Gráficas históricas 1h / 6h / 24h, dibujadas nativamente en Canvas. |
-| **Media** | Control MPRIS (play/pausa, seek ±15s, fullscreen del video), **volumen maestro + por aplicación + silenciar** y **mute/volumen del micrófono** (sliders, vía `pactl`), cambiar el sink de audio, prender/apagar pantallas (DPMS), **escenas** (presets que combinan outputs + foco + audio de un toque), lanzar apps GUI, **lanzar y cerrar juegos de Steam** (con detección del juego en curso) y comandos del WM (Hyprland; también niri, KDE y COSMIC) desde una whitelist estricta. |
+| **Media** | Control MPRIS (play/pausa, seek ±15s, fullscreen del video), **volumen maestro + por aplicación + silenciar** y **mute/volumen del micrófono** (sliders, vía `pactl`), cambiar el sink de audio, prender/apagar pantallas (DPMS), **escenas** (presets que combinan outputs + foco + audio de un toque), lanzar apps GUI, **lanzar y cerrar juegos de Steam**, incluidos los que no son de Steam y agregaste a la biblioteca (con detección del juego en curso) y comandos del WM (Hyprland; también niri, KDE y COSMIC) desde una whitelist estricta. |
 | **Control** | Mouse y teclado remotos: un **touchpad** que mueve el cursor por deltas, clic izquierdo/medio/derecho, scroll de dos dedos y swipe horizontal de dos dedos para navegar atrás/adelante, teclas especiales y atajos (Esc, Tab, flechas, Ctrl+C/V/Z, Alt+Tab, etc.), escritura de texto libre y **portapapeles bidireccional** (traer del PC / enviar al PC, vía `wl-clipboard`). Mouse vía `ydotool`, teclado vía `wtype`. |
 | **Sistema** | Apagar / reiniciar / suspender / bloquear (con confirmación), **desbloquear** con huella (también inicia sesión si el PC quedó en la pantalla de login tras encender o reiniciar), **inhibir la suspensión** (útil mientras descarga algo), una **mini terminal** opt-in (`bash -lc`, sin sudo), listar y matar procesos, gestionar servicios (start/stop/restart), ver logs de `journalctl`, revisar y aplicar actualizaciones (`checkupdates`), ver vecinos de la LAN y consultar tus VPS por SSH. |
 | **Archivos** | Gestor completo de los directorios que compartas: navegar subcarpetas (con breadcrumb), descargar al celular, subir a la carpeta actual, crear carpeta, renombrar, borrar (archivos y carpetas, con confirmación) y abrir cualquier archivo/carpeta en el PC con su app por defecto (`xdg-open`). Anti path-traversal: todo queda confinado al `shared_dir`. |
@@ -311,7 +311,7 @@ Las secciones más útiles:
   tema Pokédex Gen I.
 - **`[vps.hosts]`** — alias SSH de VPS para ver su resumen desde la app.
 - **`[smart]`** — discos a chequear con `smartctl`.
-- **`[steam]`** — integración con la biblioteca de Steam y `gamescope`.
+- **`[steam]`** — integración con la biblioteca de Steam y `gamescope`. Lista los juegos instalados y los accesos directos a juegos que no son de Steam (`userdata/*/config/shortcuts.vdf`); `exclude_appids` oculta los que no quieras ver.
 - **`[monitor]` / `[history]`** — frecuencia de muestreo y retención del
   histórico SQLite.
 
