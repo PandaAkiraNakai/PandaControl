@@ -47,8 +47,8 @@ class AlertsService : Service() {
 
     companion object {
         const val CHANNEL_SERVICE = "panda-service"
-        const val CHANNEL_ALERTS = "panda-alerts"
-        const val CHANNEL_SUDO = "panda-sudo-urgent"
+        const val CHANNEL_ALERTS = "panda-alertas-retro"
+        const val CHANNEL_SUDO = "panda-sudo-retro"
         const val ONGOING_ID = 1
         const val SUDO_NOTIF_BASE = 9000
         private const val MAX_ANNOUNCED_SUDO = 200
@@ -145,30 +145,38 @@ class AlertsService : Service() {
 
     private fun createChannels() {
         val nm = getSystemService(NotificationManager::class.java) ?: return
+        Tonos.borrarCanalesViejos(nm)
         nm.createNotificationChannel(
             NotificationChannel(
-                CHANNEL_SERVICE, "Panda Control service",
+                CHANNEL_SERVICE, "Conexión con tus PCs",
                 NotificationManager.IMPORTANCE_LOW,
-            ).apply { description = "Conexión persistente con tus PCs." },
+            ).apply { description = "Mantiene la app conectada en segundo plano." },
         )
         nm.createNotificationChannel(
             NotificationChannel(
-                CHANNEL_ALERTS, "Alertas PandaControl",
+                CHANNEL_ALERTS, "Alertas del PC",
                 NotificationManager.IMPORTANCE_HIGH,
-            ).apply { description = "Alertas CPU/RAM/temps, servicios failed, boot, resume." },
+            ).apply {
+                description = "Uso alto de CPU, RAM o temperatura, servicios caídos y arranques."
+                setSound(
+                    Tonos.aviso(this@AlertsService),
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build(),
+                )
+            },
         )
         // Canal especial para solicitudes sudo: importancia máxima, sonido
         // de llamada, vibración.
         val sudoChannel = NotificationChannel(
-            CHANNEL_SUDO, "Solicitudes sudo",
+            CHANNEL_SUDO, "Pedidos de sudo",
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = "Aprobar/rechazar elevación de privilegios."
+            description = "Aprobar o rechazar un comando de administrador."
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 300, 200, 300, 200, 300)
-            val ringtone = RingtoneManager.getDefaultUri(
-                RingtoneManager.TYPE_RINGTONE,
-            ) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val ringtone = Tonos.sudo(this@AlertsService)
             val audio = AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -329,15 +337,14 @@ class AlertsService : Service() {
             activeSudoRingtone?.stop()
         } catch (_: Exception) { /* ignore */ }
         try {
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            val rt = RingtoneManager.getRingtone(applicationContext, uri)
+            val rt = RingtoneManager.getRingtone(applicationContext, Tonos.sudo(this))
             rt?.audioAttributes = AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
+            // El tono dura dos segundos: se repite hasta el corte de abajo.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                rt?.isLooping = false
+                rt?.isLooping = true
             }
             rt?.play()
             activeSudoRingtone = rt

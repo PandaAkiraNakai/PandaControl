@@ -95,15 +95,28 @@ fun fmtDate(iso: String): String {
  */
 fun friendlyError(raw: String): String? {
     val t = raw.lowercase()
+    // Los códigos HTTP solo cuentan si vienen como tal ("404 Not Found",
+    // "status: 404"), no si el número o la frase aparecen dentro del mensaje
+    // de un programa: "Unit x.service not found" es de systemd, no un 404.
+    fun http(code: String, phrase: String) =
+        t == phrase || "$code $phrase" in t || "status: $code" in t ||
+            "status=$code" in t || "http $code" in t
+    UNIT_NOT_FOUND.find(raw)?.let { m ->
+        return "Al PC le falta la unidad de systemd ${m.groupValues[1]}. " +
+            "Hay que instalarla para usar esta acción."
+    }
     return when {
-        "401" in t || "unauthorized" in t ->
+        http("401", "unauthorized") ->
             "El PC rechazó el token. Revisa el token del perfil en Sistema, Ajustes."
-        "403" in t || "forbidden" in t ->
+        http("403", "forbidden") ->
             "El PC no permite esta acción desde este dispositivo."
-        "404" in t || "not found" in t ->
+        http("404", "not found") ->
             "El servicio del PC no tiene esta función. Puede que le falte una actualización."
-        "500" in t || "502" in t || "503" in t || "internal server" in t ->
+        http("500", "internal server error") || http("502", "bad gateway") ||
+            http("503", "service unavailable") ->
             "El servicio del PC tuvo un error interno. Vuelve a intentarlo en un momento."
+        "access denied" in t || "interactive authentication required" in t ->
+            "El PC no le permite esta acción al servicio de Panda Control (falta el permiso en polkit)."
         "timeout" in t || "timed out" in t ->
             "El PC no respondió a tiempo. Puede estar apagado, suspendido o sin conexión."
         "unable to resolve" in t || "unknownhost" in t || "no address" in t ->
@@ -118,3 +131,5 @@ fun friendlyError(raw: String): String? {
         else -> null
     }
 }
+
+private val UNIT_NOT_FOUND = Regex("""Unit (\S+) (?:not found|could not be found)""")

@@ -297,16 +297,44 @@ data class NetNeighborsResponse(
 data class VpsHostEntry(
     val alias: String,
     @SerialName("ssh_alias") val sshAlias: String = "",
+    /** Nombre para mostrar ("Personal", "Trabajo"); el backend manda el alias si no hay. */
+    val label: String = "",
 )
 
 @Serializable
 data class VpsListResponse(val hosts: List<VpsHostEntry>)
+
+/** Uso de disco o de memoria de un servidor. */
+@Serializable
+data class VpsUsage(
+    @SerialName("total_g") val totalG: Double = 0.0,
+    @SerialName("used_g") val usedG: Double = 0.0,
+    val pct: Double = 0.0,
+)
+
+@Serializable
+data class VpsContainer(val name: String, val state: String = "", val status: String = "")
+
+/** Estado de un servidor ya interpretado por el backend. */
+@Serializable
+data class VpsInfo(
+    val hostname: String = "",
+    @SerialName("uptime_s") val uptimeS: Double = 0.0,
+    val load: List<Double> = emptyList(),
+    val cores: Int = 0,
+    val disk: VpsUsage? = null,
+    val mem: VpsUsage? = null,
+    val containers: List<VpsContainer> = emptyList(),
+)
 
 @Serializable
 data class VpsSummary(
     val alias: String,
     val output: String = "",
     val error: String? = null,
+    val label: String = "",
+    /** `null` con backends antiguos o con un `summary_cmd` propio: queda [output]. */
+    val info: VpsInfo? = null,
 )
 
 @Serializable
@@ -316,6 +344,10 @@ data class Game(
     /** `true` si es un juego que no es de Steam, agregado a mano a la
      *  biblioteca. Su [appid] es el id largo con que Steam lo lanza. */
     val shortcut: Boolean = false,
+    /** Id corto del juego que no es de Steam: con ese figura en "jugando ahora". */
+    @SerialName("shortcut_id") val shortcutId: String = "",
+    /** `true` si el PC tiene carátula para este juego. */
+    val cover: Boolean = false,
 )
 
 @Serializable

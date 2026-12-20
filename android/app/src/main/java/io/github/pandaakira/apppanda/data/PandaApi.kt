@@ -323,6 +323,12 @@ class PandaApi(
     suspend fun appIcon(name: String): ByteArray =
         client.get(url("/api/v1/apps/$name/icon")).body()
 
+    /** Carátula de un juego (JPG o PNG), o `null` si el PC no tiene una. */
+    suspend fun gameCover(appid: String): ByteArray? {
+        val resp = client.get(url("/api/v1/games/$appid/cover"))
+        return if (resp.status.isSuccess()) resp.body<ByteArray>() else null
+    }
+
     suspend fun themeImage(name: String): ByteArray {
         val encoded = java.net.URLEncoder.encode(name, "UTF-8")
         return client.get(url("/api/v1/themes/image?name=$encoded")).body()

@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 class EnlaceServicio(private val ctx: Context, private val scope: CoroutineScope) {
 
     companion object {
-        const val CH_AVISOS = "panda-avisos"
+        const val CH_AVISOS = "panda-avisos-retro"
         const val CH_ARCHIVOS = "panda-archivos"
         const val CH_SONAR = "panda-sonar"
         const val CH_MEDIA = "panda-media"
@@ -38,9 +38,18 @@ class EnlaceServicio(private val ctx: Context, private val scope: CoroutineScope
 
         fun crearCanales(ctx: Context) {
             val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+            io.github.pandaakira.apppanda.service.Tonos.borrarCanalesViejos(nm)
             nm.createNotificationChannel(
-                NotificationChannel(CH_AVISOS, "Avisos de tus PCs", NotificationManager.IMPORTANCE_HIGH)
-                    .apply { description = "Mensajes que mandan los PCs con 'avisar' o 'panda avisar'." },
+                NotificationChannel(CH_AVISOS, "Avisos de tus PCs", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Mensajes que mandan los PCs con 'avisar' o 'panda avisar'."
+                    setSound(
+                        io.github.pandaakira.apppanda.service.Tonos.aviso(ctx),
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build(),
+                    )
+                },
             )
             nm.createNotificationChannel(
                 NotificationChannel(CH_ARCHIVOS, "Archivos recibidos", NotificationManager.IMPORTANCE_DEFAULT)
