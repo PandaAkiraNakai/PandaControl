@@ -4,9 +4,11 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"apppanda/internal/config"
+	"apppanda/internal/pyjson"
 )
 
 // vdfShortcuts arma un shortcuts.vdf binario como el que escribe Steam.
@@ -112,5 +114,84 @@ func TestSteamGamesIncluyeLosQueNoSonDeSteam(t *testing.T) {
 	}
 	if games[1].Has("shortcut") {
 		t.Error("un juego de Steam no lleva la marca shortcut")
+	}
+}
+
+func TestSteamCoverPath(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	steam := filepath.Join(home, ".local/share/Steam")
+	touch := func(rel string) string {
+		p := filepath.Join(steam, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	viejo := touch("appcache/librarycache/620/library_600x900.jpg")
+	nuevo := touch("appcache/librarycache/730/abc123/library_capsule.jpg")
+	touch("appcache/librarycache/730/def456/library_header.jpg")
+	soloAncha := touch("appcache/librarycache/440/header.jpg")
+	propia := touch("userdata/1/config/grid/570p.png")
+	touch("appcache/librarycache/570/library_600x900.jpg")
+	externo := touch("userdata/1/config/grid/2407072530p.jpg")
+	touch("userdata/1/config/grid/2407072530.jpg")
+	sinP := touch("userdata/1/config/grid/2909028863.jpg")
+
+	cases := map[string]string{
+		"620":                  viejo,     // disposición antigua de la caché
+		"730":                  nuevo,     // disposición nueva, en subcarpeta
+		"440":                  soloAncha, // sin vertical: cae a la apaisada
+		"570":                  propia,    // el arte puesto a mano gana
+		"10338297795483533312": externo,   // externo: (2407072530 << 32) | 0x02000000
+		"12494183829738618880": sinP,      // externo con la vertical sin "p"
+		"999":                  "",
+		"":                     "",
+		"../620":               "",
+		"620/../../x":          "",
+		"0620":                 "",
+	}
+	for appid, want := range cases {
+		if got := SteamCoverPath(appid); got != want {
+			t.Errorf("SteamCoverPath(%q) = %q, quiero %q", appid, got, want)
+		}
+	}
+}
+
+func TestParseVPSInfo(t *testing.T) {
+	out := "host=vps-1\nup=604800.25\nload=0.15 0.10 0.05\ncores=4\n" +
+		"disk=78000000 19500000\nmem=8000000 6000000\n" +
+		"docker=web|running|Up 3 days (healthy)\ndocker=viejo|exited|Exited (0) 2 days ago\nfin=1\n"
+	info := ParseVPSInfo(out)
+	if info == nil {
+		t.Fatal("no interpretó una salida completa")
+	}
+	got := pyjson.MarshalString(info)
+	for _, want := range []string{
+		`"hostname": "vps-1"`, `"uptime_s": 604800.25`, `"load": [0.15, 0.1, 0.05]`, `"cores": 4`,
+		`"pct": 25.0`, // disco y memoria: 25 % usados
+		`"name": "web"`, `"state": "exited"`, `"status": "Up 3 days (healthy)"`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("falta %s en %s", want, got)
+		}
+	}
+	// Sin la marca final (conexión cortada) o sin respuesta, no hay datos.
+	for _, malo := range []string{"", "ssh: connect to host x port 22: Connection timed out", "host=a\nup=10\n", "<timeout>"} {
+		if ParseVPSInfo(malo) != nil {
+			t.Errorf("debió rechazar %q", malo)
+		}
+	}
+}
+
+func TestVPSSummarySinConfigurar(t *testing.T) {
+	cfg, _ := config.Parse("")
+	config.ApplyDefaults(cfg)
+	got := pyjson.MarshalString(VPSSummary(cfg, "nada"))
+	if got != `{"alias": "nada", "output": "", "error": "VPS 'nada' no configurado"}` {
+		t.Fatal(got)
 	}
 }

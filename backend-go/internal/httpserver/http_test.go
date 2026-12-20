@@ -38,6 +38,7 @@ type fake struct {
 	caffeine  *pyjson.Obj
 	llamadas  []string
 	moves     [][2]int
+	cover     string
 	server    *Server
 	base      string
 	broker    *EventBroker
@@ -110,6 +111,12 @@ approval_timeout_s = 2
 				return png
 			}
 			return nil
+		},
+		SteamCoverPath: func(appid string) string {
+			if appid == "620" {
+				return f.cover
+			}
+			return ""
 		},
 		InputMouseMove: func(dx, dy int) string {
 			f.mu.Lock()
@@ -194,7 +201,7 @@ func TestHTTP(t *testing.T) {
 
 	t.Run("health es público", func(t *testing.T) {
 		r := f.get(t, "/api/v1/health", "")
-		if r.status != 200 || string(r.body) != `{"ok": true, "version": "0.2.1"}` {
+		if r.status != 200 || string(r.body) != `{"ok": true, "version": "0.3.0"}` {
 			t.Fatalf("%d %s", r.status, r.body)
 		}
 	})
@@ -288,6 +295,20 @@ func TestHTTP(t *testing.T) {
 			t.Fatalf("%s", r.body)
 		}
 	})
+	t.Run("carátula de un juego", func(t *testing.T) {
+		f.cover = filepath.Join(t.TempDir(), "library_600x900.jpg")
+		if err := os.WriteFile(f.cover, []byte("jpg falso"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		r := f.get(t, "/api/v1/games/620/cover", token)
+		if r.status != 200 || r.ctype != "image/jpeg" || string(r.body) != "jpg falso" {
+			t.Fatalf("%d %s %s", r.status, r.ctype, r.body)
+		}
+		if f.get(t, "/api/v1/games/999/cover", token).status != 404 ||
+			f.get(t, "/api/v1/games/620/cover", "").status != 401 {
+			t.Fatal("404/401 esperados")
+		}
+	})
 	t.Run("ícono png", func(t *testing.T) {
 		r := f.get(t, "/api/v1/apps/steam/icon", token)
 		if r.status != 200 || r.ctype != "image/png" || !bytes.Equal(r.body, png) {
@@ -357,7 +378,7 @@ func TestSSEFormatoYReplay(t *testing.T) {
 			}
 		}
 	}
-	if ev, data := readEvent(); ev != "hello" || !strings.Contains(data, `"version": "0.2.1"`) {
+	if ev, data := readEvent(); ev != "hello" || !strings.Contains(data, `"version": "0.3.0"`) {
 		t.Fatal(ev, data)
 	}
 	ev, data := readEvent()

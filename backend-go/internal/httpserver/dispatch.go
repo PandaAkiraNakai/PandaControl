@@ -139,6 +139,9 @@ func (q *req) dispatchGet() {
 		body = pyjson.New("scenes", api.ScenesList(cfg))
 	case path == "/api/v1/games/running":
 		body = pyjson.New("running", api.SteamRunning(cfg))
+	case strings.HasPrefix(path, "/api/v1/games/") && strings.HasSuffix(path, "/cover"):
+		q.gameCover(py.Mid(path, "/api/v1/games/", "/cover"))
+		return
 	case path == "/api/v1/inhibit":
 		body = pyjson.New("active", api.PowerInhibitState())
 	case path == "/api/v1/caffeine":
@@ -162,8 +165,12 @@ func (q *req) dispatchGet() {
 		body = q.vpsList()
 	case strings.HasPrefix(path, "/api/v1/vps/") && strings.HasSuffix(path, "/summary"):
 		alias := py.Mid(path, "/api/v1/vps/", "/summary")
-		out, err := api.VPSStatus(cfg, alias)
-		body = pyjson.New("alias", alias, "output", out, "error", err)
+		if api.VPSSummary != nil {
+			body = api.VPSSummary(cfg, alias)
+		} else {
+			out, err := api.VPSStatus(cfg, alias)
+			body = pyjson.New("alias", alias, "output", out, "error", err)
+		}
 	case path == "/api/v1/games":
 		body = pyjson.New("use_gamescope", cfg.Sub("steam").Value("use_gamescope"), "games", api.SteamGames(cfg))
 		if _, ok := cfg.Sub("steam").Get("use_gamescope"); !ok {

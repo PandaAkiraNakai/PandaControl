@@ -65,9 +65,9 @@ func SteamLibraryPaths() []string {
 	return out
 }
 
-// SteamGames lista los juegos instalados ({appid, name}) y los que no son de
-// Steam agregados a la biblioteca ({appid, name, shortcut, shortcut_id}),
-// ordenados por nombre.
+// SteamGames lista los juegos instalados ({appid, name, cover}) y los que no
+// son de Steam agregados a la biblioteca (además shortcut y shortcut_id),
+// ordenados por nombre. cover dice si hay carátula para pedir.
 func SteamGames(cfg *config.Map) []*pyjson.Obj {
 	exclude := map[string]bool{}
 	for _, a := range cfg.Sub("steam").Strings("exclude_appids", nil) {
@@ -104,7 +104,7 @@ func SteamGames(cfg *config.Map) []*pyjson.Obj {
 				continue
 			}
 			seen[appid] = true
-			g := pyjson.New("appid", appid, "name", name)
+			g := pyjson.New("appid", appid, "name", name, "cover", SteamCoverPath(appid) != "")
 			names[g] = strings.ToLower(name)
 			games = append(games, g)
 		}
@@ -119,7 +119,8 @@ func SteamGames(cfg *config.Map) []*pyjson.Obj {
 			continue
 		}
 		seen[gameID] = true
-		g := pyjson.New("appid", gameID, "name", sc.Name, "shortcut", true, "shortcut_id", short)
+		g := pyjson.New("appid", gameID, "name", sc.Name, "shortcut", true, "shortcut_id", short,
+			"cover", SteamCoverPath(gameID) != "")
 		names[g] = strings.ToLower(sc.Name)
 		games = append(games, g)
 	}
@@ -269,4 +270,77 @@ func parseVDFMap(data []byte, pos, depth int) (map[string]any, int) {
 		}
 	}
 	return out, pos
+}
+
+// ─── Carátulas ───────────────────────────────────────────────────────────────
+
+// coverExts son las extensiones de imagen que Steam guarda para el arte.
+var coverExts = []string{".jpg", ".jpeg", ".png", ".webp"}
+
+// firstFile devuelve el primer patrón (glob) que calza con un archivo regular.
+func firstFile(patterns ...string) string {
+	for _, pat := range patterns {
+		matches, _ := filepath.Glob(pat)
+		sort.Strings(matches)
+		for _, m := range matches {
+			if st, err := os.Stat(m); err == nil && st.Mode().IsRegular() {
+				return m
+			}
+		}
+	}
+	return ""
+}
+
+// SteamCoverPath devuelve la ruta de la carátula vertical (600x900) de un
+// juego, o "" si no hay. appid es el de la lista de SteamGames: el de la
+// tienda, o el id de 64 bits de un juego que no es de Steam.
+//
+// Busca primero el arte que el usuario puso a mano (userdata/*/config/grid),
+// que es además donde viven las carátulas de los juegos que no son de Steam,
+// y después la caché de la biblioteca. Si no hay vertical cae a la imagen
+// apaisada. appid tiene que ser numérico: con eso el nombre de archivo no
+// puede salirse de las carpetas de Steam.
+func SteamCoverPath(appid string) string {
+	id, err := strconv.ParseUint(appid, 10, 64)
+	if err != nil || id == 0 || strconv.FormatUint(id, 10) != appid {
+		return ""
+	}
+	steam := filepath.Join(core.Home(), ".local/share/Steam")
+	isShortcut := id>>32 != 0
+	artID := appid
+	if isShortcut {
+		artID = strconv.FormatUint(id>>32, 10)
+	}
+
+	grid := filepath.Join(steam, "userdata", "*", "config", "grid")
+	var vertical, wide []string
+	for _, ext := range coverExts {
+		vertical = append(vertical, filepath.Join(grid, artID+"p"+ext))
+		wide = append(wide, filepath.Join(grid, artID+ext))
+	}
+	if p := firstFile(vertical...); p != "" {
+		return p
+	}
+	if isShortcut {
+		// Algunos lanzadores guardan la vertical sin la "p".
+		return firstFile(wide...)
+	}
+
+	cache := filepath.Join(steam, "appcache", "librarycache")
+	if p := firstFile(
+		filepath.Join(cache, appid, "library_600x900.jpg"),
+		filepath.Join(cache, appid, "*", "library_600x900.jpg"),
+		filepath.Join(cache, appid, "*", "library_capsule.jpg"),
+		filepath.Join(cache, appid+"_library_600x900.jpg"),
+	); p != "" {
+		return p
+	}
+	if p := firstFile(wide...); p != "" {
+		return p
+	}
+	return firstFile(
+		filepath.Join(cache, appid, "header.jpg"),
+		filepath.Join(cache, appid, "*", "library_header.jpg"),
+		filepath.Join(cache, appid+"_header.jpg"),
+	)
 }

@@ -1,0 +1,29 @@
+# /etc/systemd/system/pacman-update.service
+#
+# Unidad que arranca el botón "Instalar actualizaciones" de la app
+# (POST /api/v1/updates/apply). El backend solo la inicia: la regla polkit
+# 50-apppanda-backend.rules le permite `systemctl start pacman-update.service`
+# y nada más. Sin esta unidad el botón responde "Unit not found".
+#
+# Instalación:
+#   sudo install -m 0644 pacman-update.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#
+# Cambia ExecStart si usas otro gestor de paquetes o tu propio script.
+[Unit]
+Description=Actualizar el sistema a pedido desde Panda Control
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Mientras actualiza, que nada suspenda el equipo.
+ExecStart=/usr/bin/systemd-inhibit --what=sleep:idle:handle-lid-switch --who=pacman-update --why="Actualizando el sistema" /usr/bin/pacman -Syu --noconfirm
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=45min
+# Al apagar: SIGINT (pacman aborta si está descargando e ignora la señal si
+# está instalando), y nunca matarlo a la fuerza en medio de una transacción.
+KillSignal=SIGINT
+TimeoutStopSec=30min
+SendSIGKILL=no

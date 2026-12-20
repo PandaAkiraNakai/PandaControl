@@ -34,7 +34,7 @@ import (
 )
 
 // Version es la versión que reportan /health y /version.
-const Version = "0.2.1"
+const Version = "0.3.0"
 
 // MaxJSONBodyBytes es el techo para cuerpos JSON (todo salvo la subida de
 // archivos, que tiene su propio límite configurable).
@@ -178,8 +178,10 @@ type API struct {
 	LanNeighbors          func() []*pyjson.Obj
 	DefaultGateway        func() string
 	VPSStatus             func(cfg *config.Map, alias string) (string, any)
+	VPSSummary            func(cfg *config.Map, alias string) *pyjson.Obj
 	SteamGames            func(cfg *config.Map) []*pyjson.Obj
 	SteamLaunch           func(appid string, cfg *config.Map) string
+	SteamCoverPath        func(appid string) string
 	WolSend               func(target string, cfg *config.Map, broadcast string) string
 	WolInfo               func() *pyjson.Obj
 	ExecutePower          func(action string) string

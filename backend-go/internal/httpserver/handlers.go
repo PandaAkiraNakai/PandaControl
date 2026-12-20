@@ -1,12 +1,14 @@
 package httpserver
 
 import (
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"apppanda/internal/config"
+	"apppanda/internal/core"
 	"apppanda/internal/metrics"
 	"apppanda/internal/py"
 	"apppanda/internal/pyjson"
@@ -224,7 +226,11 @@ func (q *req) vpsList() *pyjson.Obj {
 		if !has {
 			ssh = k
 		}
-		list = append(list, pyjson.New("alias", k, "ssh_alias", ssh))
+		label, has := v.Get("label")
+		if !has {
+			label = k
+		}
+		list = append(list, pyjson.New("alias", k, "ssh_alias", ssh, "label", label))
 	}
 	return pyjson.New("hosts", list)
 }
@@ -285,6 +291,29 @@ func (q *req) appIcon(name string) {
 	h.Set("Cache-Control", "max-age=86400")
 	q.w.WriteHeader(200)
 	_, _ = q.w.Write(data)
+	q.audit(route, 200)
+}
+
+// gameCover sirve la carátula de un juego. La ruta la resuelve SteamCoverPath
+// a partir de un appid numérico, así que siempre cae dentro de las carpetas
+// de Steam.
+func (q *req) gameCover(appid string) {
+	const route = "/api/v1/games/cover"
+	path := ""
+	if q.s.api.SteamCoverPath != nil {
+		path = q.s.api.SteamCoverPath(appid)
+	}
+	ctype := core.GuessType(path)
+	st, err := os.Stat(path)
+	if path == "" || err != nil || !strings.HasPrefix(ctype, "image/") {
+		q.errResp(404, "sin carátula")
+		q.audit(route, 404)
+		return
+	}
+	q.streamFile(path, st.Size(), map[string]string{
+		"Content-Type":  ctype,
+		"Cache-Control": "max-age=86400",
+	})
 	q.audit(route, 200)
 }
 

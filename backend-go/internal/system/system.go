@@ -611,9 +611,11 @@ func ExecuteApp(name string, cfg *config.Map) string {
 	return SystemdRunUser(cmd)
 }
 
-// ExecuteApplyUpdates arranca pacman-update.service sin esperar.
+// ExecuteApplyUpdates arranca pacman-update.service sin esperar a que termine:
+// es un oneshot que puede tardar varios minutos, y sin --no-block systemctl
+// se quedaba esperándolo hasta que esta llamada vencía con "timeout".
 func ExecuteApplyUpdates() string {
-	r := core.Exec([]string{"systemctl", "start", "pacman-update.service"}, 10*time.Second, core.Opts{})
+	r := core.Exec([]string{"systemctl", "start", "--no-block", "pacman-update.service"}, 10*time.Second, core.Opts{})
 	if r.Timeout {
 		return "timeout"
 	}

@@ -309,9 +309,10 @@ Las secciones más útiles:
   app: `pokedex`, `matrixRain`, `equalizer`). La app los lista y aplica al
   vuelo; agregar un archivo basta, sin recompilar. El instalador siembra el
   tema Pokédex Gen I.
-- **`[vps.hosts]`** — alias SSH de VPS para ver su resumen desde la app.
+- **`[vps.hosts]`** — servidores que la app muestra en Sistema → Servidores. Cada `[vps.hosts.<alias>]` usa ese alias de `~/.ssh/config` (o `ssh_alias`) y admite `label` (el nombre visible) y `summary_cmd`. Sin `summary_cmd` el PC entra por SSH, lee el estado (tiempo encendido, carga, memoria, disco y contenedores) y la app lo muestra con medidores.
 - **`[smart]`** — discos a chequear con `smartctl`.
-- **`[steam]`** — integración con la biblioteca de Steam y `gamescope`. Lista los juegos instalados y los accesos directos a juegos que no son de Steam (`userdata/*/config/shortcuts.vdf`); `exclude_appids` oculta los que no quieras ver.
+- **Actualizaciones** — el botón "Instalar actualizaciones" inicia la unidad `pacman-update.service`, que tienes que instalar tú: hay un ejemplo en `backend/config/pacman-update.service` (`pacman -Syu --noconfirm` bajo `systemd-inhibit`). La regla polkit ya le permite al backend iniciarla.
+- **`[steam]`** — integración con la biblioteca de Steam y `gamescope`. Lista los juegos instalados y los accesos directos a juegos que no son de Steam (`userdata/*/config/shortcuts.vdf`); `exclude_appids` oculta los que no quieras ver. La app muestra la carátula de cada juego (`GET /api/v1/games/{appid}/cover`), tomada de la caché de la biblioteca de Steam o del arte propio en `userdata/*/config/grid`.
 - **`[monitor]` / `[history]`** — frecuencia de muestreo y retención del
   histórico SQLite.
 
