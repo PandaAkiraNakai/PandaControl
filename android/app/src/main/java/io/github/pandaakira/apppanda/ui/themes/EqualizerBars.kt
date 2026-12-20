@@ -1,5 +1,7 @@
 package io.github.pandaakira.apppanda.ui.themes
 
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,8 +59,10 @@ fun EqualizerBars(
         }
 
         // Reloj de frames: avanza los niveles y dispara el redibujo vía `tick`.
+        val motion = rememberMotionEnabled()
         var tick by remember { mutableStateOf(0L) }
         LaunchedEffect(cols) {
+            if (!motion) return@LaunchedEffect
             var last = 0L
             while (true) {
                 withFrameMillis { t ->
@@ -74,10 +78,13 @@ fun EqualizerBars(
                     }
                     tick = t
                 }
+                delay(BACKGROUND_FRAME_GAP_MS)
             }
         }
 
-        Canvas(Modifier.fillMaxSize()) {
+        // Capa propia: animar el fondo no obliga a redibujar la app que
+        // tiene encima.
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             tick // leer el estado: redibuja cada frame
             val totalH = size.height * heightFraction
             val segH = (totalH - segGap * (segments - 1)) / segments

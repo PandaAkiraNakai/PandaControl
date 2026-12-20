@@ -89,7 +89,7 @@ fun EnlaceCard(app: PandaApp) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
 
-    PandaCard(title = "ENLACE CON TUS PCS", accent = colors.green) {
+    PandaCard(title = "ENLACE CON TUS PCS") {
         Text(
             "Avisos, notificaciones, portapapeles, archivos, música y buscar el celu. Reemplaza a KDE Connect y usa la misma conexión por Tailscale.",
             style = MaterialTheme.typography.bodySmall,
@@ -98,7 +98,7 @@ fun EnlaceCard(app: PandaApp) {
         if (!pushOn) {
             Spacer(Modifier.height(6.dp))
             Text(
-                "Activa las notificaciones push: el Enlace vive en ese servicio.",
+                "Activa los avisos del PC en el celular (arriba): el Enlace funciona con esa conexión.",
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.yellow,
             )
@@ -180,7 +180,11 @@ fun EnlaceCard(app: PandaApp) {
                     val n = app.enlace.aTodos { _, api -> api.enlaceSonar() }
                     Toast.makeText(
                         ctx,
-                        if (n > 0) "Sonando en $n PC(s)" else "Ningún PC respondió",
+                        when (n) {
+                            0 -> "Ningún PC respondió"
+                            1 -> "Sonando en 1 PC"
+                            else -> "Sonando en $n PCs"
+                        },
                         Toast.LENGTH_SHORT,
                     ).show()
                 }
@@ -219,7 +223,7 @@ private fun Permiso(label: String, ok: Boolean, onPedir: () -> Unit) {
             modifier = Modifier.weight(1f),
         )
         if (ok) {
-            Text("✓ listo", style = MaterialTheme.typography.bodySmall, color = LocalPandaColors.current.green)
+            Text("Listo", style = MaterialTheme.typography.bodySmall, color = LocalPandaColors.current.green)
         } else {
             TextButton(onClick = onPedir) { Text("Dar permiso") }
         }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -38,6 +39,7 @@ import io.github.pandaakira.apppanda.PandaApp
 import io.github.pandaakira.apppanda.ui.components.EmptyState
 import io.github.pandaakira.apppanda.ui.components.ErrorCard
 import io.github.pandaakira.apppanda.ui.components.ScreenHeader
+import io.github.pandaakira.apppanda.ui.components.pandaSurface
 
 // ─── Apps GUI ────────────────────────────────────────────────────────────────
 
@@ -60,16 +62,18 @@ fun AppsScreen(app: PandaApp) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
         ScreenHeader(
-            "APPS :: GUI",
-            "tap = lanzar (systemd-run --user)",
+            "Apps",
+            "Toca una para abrirla en el PC",
         )
         Spacer(Modifier.height(8.dp))
         when {
-            api == null -> EmptyState("Configura el backend en Ajustes.")
+            api == null -> EmptyState("Conecta un PC en Sistema, Ajustes para ver sus apps.")
             error != null -> ErrorCard(error!!)
-            apps == null -> EmptyState("Cargando…")
+            apps == null -> io.github.pandaakira.apppanda.ui.components.LoadingCard()
             apps!!.isEmpty() -> EmptyState(
-                "Sin apps configuradas. Agrega [apps.firefox] etc. al config del backend.")
+                "No hay apps configuradas. Se agregan en el archivo de configuración " +
+                    "del servicio del PC, sección [apps].",
+                icon = io.github.pandaakira.apppanda.ui.theme.PandaIcons.apps)
             else -> LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -112,14 +116,14 @@ internal fun AppTile(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    // Sin ícono del PC se usa el emoji inicial del label (o ▶). Extraer el
+    // Sin ícono del PC se usa el emoji inicial del label (o un ícono). Extraer el
     // primer code point completo (emojis son surrogate pairs en UTF-16 y
     // .first() devuelve solo el high surrogate, rompiendo el render).
     // label puede venir vacío si el config.toml tiene un label="" mal
     // tipeado — codePointAt(0) sobre "" tira StringIndexOutOfBoundsException
     // y tumbaba toda la pantalla.
     val (glyph, rest) = if (a.label.isEmpty()) {
-        "▶" to a.name
+        null to a.name
     } else {
         val firstCp = a.label.codePointAt(0)
         val firstCpStr = String(Character.toChars(firstCp))
@@ -127,28 +131,31 @@ internal fun AppTile(
         if (isEmoji) {
             firstCpStr to a.label.substring(firstCpStr.length).trim()
         } else {
-            "▶" to a.label
+            null to a.label
         }
     }
-    val shape = RoundedCornerShape(LocalPandaShapes.current.corner)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(104.dp)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(LocalPandaShapes.current.border,
-                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f), shape)
-            .clickable(enabled = enabled) { onClick() }
+            .heightIn(min = 104.dp)
+            .pandaSurface()
+            .clickable(enabled = enabled, onClickLabel = "Abrir") { onClick() }
             .padding(horizontal = 8.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
         if (icon != null) {
             androidx.compose.foundation.Image(
                 bitmap = icon,
                 contentDescription = null,
                 modifier = Modifier.size(44.dp),
+            )
+        } else if (glyph == null) {
+            androidx.compose.material3.Icon(
+                io.github.pandaakira.apppanda.ui.theme.PandaIcons.playCircle,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(40.dp),
             )
         } else {
             // fontFamily explícitamente Default (null) para que el sistema

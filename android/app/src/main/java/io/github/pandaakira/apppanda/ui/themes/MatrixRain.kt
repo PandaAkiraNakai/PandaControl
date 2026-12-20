@@ -1,5 +1,7 @@
 package io.github.pandaakira.apppanda.ui.themes
 
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
@@ -70,8 +72,10 @@ fun MatrixRain(
         val headArgb = remember(head) { head.toArgb() }
 
         // Reloj de frames. Avanza las cabezas y dispara el redibujo leyendo `tick`.
+        val motion = rememberMotionEnabled()
         var tick by remember { mutableStateOf(0L) }
         LaunchedEffect(cols, rows) {
+            if (!motion) return@LaunchedEffect
             var last = 0L
             while (true) {
                 withFrameMillis { t ->
@@ -87,10 +91,13 @@ fun MatrixRain(
                     }
                     tick = t
                 }
+                delay(BACKGROUND_FRAME_GAP_MS)
             }
         }
 
-        Canvas(Modifier.fillMaxSize()) {
+        // Capa propia: animar el fondo no obliga a redibujar la app que
+        // tiene encima.
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             tick // leer el estado: redibuja cada frame
             paint.textSize = cell * 0.92f
             // Cambia los glifos ~8 veces por segundo para el "shimmer".

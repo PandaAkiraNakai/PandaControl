@@ -1,5 +1,9 @@
 package io.github.pandaakira.apppanda.ui.more
 
+import androidx.compose.material3.Icon
+import io.github.pandaakira.apppanda.ui.components.pandaSurface
+import io.github.pandaakira.apppanda.ui.theme.PandaIcons
+import androidx.compose.foundation.layout.size
 import io.github.pandaakira.apppanda.ui.theme.LocalPandaShapes
 import io.github.pandaakira.apppanda.ui.theme.LocalPandaColors
 import androidx.compose.foundation.background
@@ -86,66 +90,104 @@ fun MediaScreen(app: PandaApp) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        item { ScreenHeader("REPRODUCTOR", "${players.size} players · salida de audio") }
+        item { ScreenHeader("Reproductor", "Lo que suena en el PC y por dónde sale") }
         when {
-            api == null -> item { EmptyState("Configura el backend en Ajustes.") }
+            api == null -> item { EmptyState("Conecta un PC en Sistema, Ajustes para controlar su audio.") }
             error != null -> item { ErrorCard(error!!) }
-            players.isEmpty() -> item { EmptyState("Sin reproductores activos.") }
+            players.isEmpty() -> item {
+                EmptyState(
+                    "No hay nada sonando. Abre música o un video en el PC y aparecerá aquí.",
+                    icon = PandaIcons.musicNote,
+                )
+            }
             else -> items(players.size) { i ->
                 val p = players[i]
                 val s = statuses[p] ?: MediaStatus()
+                val playing = s.status == "Playing"
                 val accent = when (s.status) {
                     "Playing" -> LocalPandaColors.current.green
                     "Paused" -> LocalPandaColors.current.yellow
-                    else -> LocalPandaColors.current.cyan
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
-                PandaCard(title = "${p.take(28)} · ${s.status}", accent = accent) {
+                val stateLabel = when (s.status) {
+                    "Playing" -> "Reproduciendo"
+                    "Paused" -> "En pausa"
+                    "Stopped" -> "Detenido"
+                    else -> s.status
+                }
+                val run: (String, String) -> Unit = { label, act ->
+                    exec.run(label, quiet = true) { it.mediaAction(p, act) }
+                    scope.launch { kotlinx.coroutines.delay(400); refresh++ }
+                }
+                PandaCard(
+                    title = p.substringBefore('.').take(28).uppercase(),
+                    accent = MaterialTheme.colorScheme.onSurfaceVariant,
+                    trailing = {
+                        if (stateLabel.isNotBlank()) {
+                            io.github.pandaakira.apppanda.ui.components.StatusPill(stateLabel, accent)
+                        }
+                    },
+                ) {
                     if (s.title.isNotBlank()) {
                         Text(
                             s.title,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                     }
-                    if (s.artist.isNotBlank()) KeyValue("Artista", s.artist)
-                    if (s.album.isNotBlank()) KeyValue("Álbum", s.album)
+                    val by = listOf(s.artist, s.album).filter { it.isNotBlank() }.joinToString(" · ")
+                    if (by.isNotBlank()) {
+                        Text(
+                            by,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(
-                            "previous" to "⏮",
-                            "seek:-15" to "−15",
-                            "play-pause" to "⏯",
-                            "seek:+15" to "+15",
-                            "next" to "⏭",
-                        ).forEach { (act, glyph) ->
-                            androidx.compose.material3.OutlinedButton(
-                                onClick = {
-                                    exec.run("${glyph} ${act.take(10)}") {
-                                        it.mediaAction(p, act)
-                                    }
-                                    scope.launch {
-                                        kotlinx.coroutines.delay(400); refresh++
-                                    }
-                                },
-                                enabled = !exec.busy,
-                                modifier = Modifier.weight(1f),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                    horizontal = 0.dp, vertical = 8.dp,
-                                ),
-                            ) {
-                                Text(glyph, style = MaterialTheme.typography.bodySmall)
-                            }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = { run("Anterior", "previous") }, enabled = !exec.busy) {
+                            Icon(PandaIcons.skipPrevious, contentDescription = "Anterior")
+                        }
+                        androidx.compose.material3.TextButton(
+                            onClick = { run("Retroceder 15 s", "seek:-15") }, enabled = !exec.busy,
+                        ) { Text("−15 s") }
+                        androidx.compose.material3.FilledIconButton(
+                            onClick = { run(if (playing) "Pausar" else "Reproducir", "play-pause") },
+                            enabled = !exec.busy,
+                            modifier = Modifier.size(56.dp),
+                        ) {
+                            Icon(
+                                if (playing) PandaIcons.pause else PandaIcons.playArrow,
+                                contentDescription = if (playing) "Pausar" else "Reproducir",
+                                modifier = Modifier.size(30.dp),
+                            )
+                        }
+                        androidx.compose.material3.TextButton(
+                            onClick = { run("Adelantar 15 s", "seek:+15") }, enabled = !exec.busy,
+                        ) { Text("+15 s") }
+                        IconButton(onClick = { run("Siguiente", "next") }, enabled = !exec.busy) {
+                            Icon(PandaIcons.skipNext, contentDescription = "Siguiente")
                         }
                     }
                     Spacer(Modifier.height(4.dp))
                     androidx.compose.material3.OutlinedButton(
                         onClick = {
-                            exec.run("⛶ fullscreen") { it.mediaAction(p, "fullscreen") }
+                            exec.run("Pantalla completa") { it.mediaAction(p, "fullscreen") }
                         },
                         enabled = !exec.busy,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("⛶  Pantalla completa (video)")
+                        Icon(PandaIcons.fullscreen, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Pantalla completa")
                     }
                 }
             }
@@ -154,17 +196,7 @@ fun MediaScreen(app: PandaApp) {
         // ─── Salida de audio (fusionado con el reproductor) ───
         if (api != null) {
             item {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    pandaDeco("SALIDA DE AUDIO"),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    "tap a un sink = ponerlo por defecto",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                io.github.pandaakira.apppanda.ui.components.SectionLabel("SONIDO")
             }
 
             // Volumen maestro del sink por defecto: slider + mute. El slider
@@ -178,35 +210,40 @@ fun MediaScreen(app: PandaApp) {
             // ─── Micrófono ───
             audio?.mic?.takeIf { it.error == null }?.let { mic ->
                 item {
-                    val accent = LocalPandaColors.current.orange
+                    val accent = MaterialTheme.colorScheme.onSurface
                     val muted = mic.muted == true
                     var micVol by remember(mic.volumePct, mic.muted) {
                         mutableStateOf((mic.volumePct ?: 0).toFloat())
                     }
-                    PandaCard(title = "MICRÓFONO", accent = accent) {
+                    PandaCard(title = "MICRÓFONO") {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = {
-                                exec.run(if (muted) "Activar mic" else "Silenciar mic") {
+                                exec.run(if (muted) "Activar micrófono" else "Silenciar micrófono", quiet = true) {
                                     it.setMicMute("toggle")
                                 }
                                 scope.launch { kotlinx.coroutines.delay(300); audioRefresh++ }
                             }) {
-                                Text(if (muted) "🔇" else "🎙", style = MaterialTheme.typography.titleLarge)
+                                Icon(
+                                    if (muted) PandaIcons.micOff else PandaIcons.mic,
+                                    contentDescription = if (muted) "Activar micrófono" else "Silenciar micrófono",
+                                    tint = if (muted) MaterialTheme.colorScheme.error
+                                           else MaterialTheme.colorScheme.onSurface,
+                                )
                             }
                             Slider(
                                 value = micVol,
                                 onValueChange = { micVol = it },
                                 onValueChangeFinished = {
-                                    exec.run("Mic ${micVol.toInt()}%") { it.setMicVolume(micVol.toInt()) }
+                                    exec.run("Micrófono ${micVol.toInt()} %", quiet = true) { it.setMicVolume(micVol.toInt()) }
                                 },
                                 valueRange = 0f..150f,
                                 enabled = !muted && !exec.busy,
                                 modifier = Modifier.weight(1f),
                             )
-                            Text("${micVol.toInt()}%",
+                            Text(if (muted) "Mudo" else "${micVol.toInt()} %",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else accent,
-                                modifier = Modifier.width(52.dp), textAlign = TextAlign.End)
+                                modifier = Modifier.width(64.dp), textAlign = TextAlign.End)
                         }
                     }
                 }
@@ -215,33 +252,35 @@ fun MediaScreen(app: PandaApp) {
             // ─── Volumen por aplicación ───
             audio?.apps?.takeIf { it.isNotEmpty() }?.let { apps ->
                 item {
-                    Spacer(Modifier.height(8.dp))
-                    Text(pandaDeco("POR APLICACIÓN"),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary)
+                    io.github.pandaakira.apppanda.ui.components.SectionLabel("VOLUMEN POR APLICACIÓN")
                 }
                 items(apps.size) { i ->
                     val app0 = apps[i]
-                    val accent = LocalPandaColors.current.cyan
+                    val accent = MaterialTheme.colorScheme.onSurface
                     val muted = app0.muted
                     var v by remember(app0.id, app0.volumePct, app0.muted) {
                         mutableStateOf((app0.volumePct ?: 0).toFloat())
                     }
-                    PandaCard(title = app0.label.take(28), accent = accent) {
+                    PandaCard(title = app0.label.take(28).uppercase(), accent = MaterialTheme.colorScheme.onSurfaceVariant) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = {
-                                exec.run(if (muted) "Activar ${app0.label.take(12)}" else "Silenciar ${app0.label.take(12)}") {
+                                exec.run(if (muted) "Activar ${app0.label.take(12)}" else "Silenciar ${app0.label.take(12)}", quiet = true) {
                                     it.setAppMute(app0.id, "toggle")
                                 }
                                 scope.launch { kotlinx.coroutines.delay(300); audioRefresh++ }
                             }) {
-                                Text(if (muted) "🔇" else "🔊", style = MaterialTheme.typography.titleLarge)
+                                Icon(
+                                    if (muted) PandaIcons.volumeOff else PandaIcons.volumeUp,
+                                    contentDescription = if (muted) "Activar sonido" else "Silenciar",
+                                    tint = if (muted) MaterialTheme.colorScheme.error
+                                           else MaterialTheme.colorScheme.onSurface,
+                                )
                             }
                             Slider(
                                 value = v,
                                 onValueChange = { v = it },
                                 onValueChangeFinished = {
-                                    exec.run("${app0.label.take(12)} ${v.toInt()}%") {
+                                    exec.run("${app0.label.take(12)} ${v.toInt()} %", quiet = true) {
                                         it.setAppVolume(app0.id, v.toInt())
                                     }
                                 },
@@ -249,10 +288,10 @@ fun MediaScreen(app: PandaApp) {
                                 enabled = !muted && !exec.busy,
                                 modifier = Modifier.weight(1f),
                             )
-                            Text("${v.toInt()}%",
+                            Text(if (muted) "Mudo" else "${v.toInt()} %",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else accent,
-                                modifier = Modifier.width(52.dp), textAlign = TextAlign.End)
+                                modifier = Modifier.width(64.dp), textAlign = TextAlign.End)
                         }
                     }
                 }
@@ -260,20 +299,28 @@ fun MediaScreen(app: PandaApp) {
 
             audio?.error?.let { item { ErrorCard(it) } }
             val sinks = audio?.sinks
+            item {
+                io.github.pandaakira.apppanda.ui.components.SectionLabel("SALIDA DE AUDIO")
+                Text(
+                    "Toca una salida para que el sonido del PC salga por ahí.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (sinks.isNullOrEmpty()) {
-                item { EmptyState("Sin sinks de audio.") }
+                item { EmptyState("El PC no informó salidas de audio.", icon = PandaIcons.headphones) }
             } else {
                 items(sinks.size) { i ->
                     val sink = sinks[i]
                     val isDefault = sink.name == audio?.default
-                    val accent = if (isDefault) LocalPandaColors.current.green else LocalPandaColors.current.cyan
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(LocalPandaShapes.current.corner))
-                            .background(MaterialTheme.colorScheme.surface)
-                            .border(LocalPandaShapes.current.border, accent.copy(alpha = 0.4f),
-                                RoundedCornerShape(LocalPandaShapes.current.corner))
-                            .clickable(enabled = !isDefault && !exec.busy) {
-                                exec.run("Audio → ${sink.label.take(20)}") {
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .pandaSurface(if (isDefault) LocalPandaColors.current.green else null)
+                            .clickable(
+                                enabled = !isDefault && !exec.busy,
+                                onClickLabel = "Usar esta salida",
+                            ) {
+                                exec.run("Sonido por ${sink.label.take(24)}") {
                                     it.setAudioSink(sink.name)
                                 }
                                 scope.launch {
@@ -281,20 +328,18 @@ fun MediaScreen(app: PandaApp) {
                                     audioRefresh++
                                 }
                             }.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(pandaDeco("${sink.icon} ${sink.kind.uppercase()}"),
-                            style = MaterialTheme.typography.labelSmall, color = accent)
-                        Text(sink.label, style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface)
-                        Text(sink.name,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = FontFamily.Monospace),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(Modifier.weight(1f)) {
+                            Text(sink.label, style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface)
+                            Text(sink.kind.replaceFirstChar { it.uppercase() },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         if (isDefault) {
-                            Text(pandaDeco("DEFAULT"),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = LocalPandaColors.current.green,
-                                modifier = Modifier.padding(top = 4.dp))
+                            io.github.pandaakira.apppanda.ui.components.StatusPill(
+                                "En uso", LocalPandaColors.current.green)
                         }
                     }
                 }

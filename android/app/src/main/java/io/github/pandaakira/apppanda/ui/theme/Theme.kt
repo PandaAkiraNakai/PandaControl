@@ -2,13 +2,17 @@ package io.github.pandaakira.apppanda.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.pandaakira.apppanda.data.models.ThemeColors
@@ -129,22 +133,72 @@ fun resolveChrome(chrome: String, font: PandaFont): String = when (chrome.trim()
     else -> chrome
 }
 
-private fun PandaPalette.toColorScheme(): ColorScheme = darkColorScheme(
-    primary = yellow,
-    onPrimary = background,
-    secondary = magenta,
-    onSecondary = Color.White,
-    tertiary = cyan,
-    onTertiary = background,
-    background = background,
-    onBackground = onSurface,
-    surface = surface,
-    onSurface = onSurface,
-    surfaceVariant = surfaceHigh,
-    onSurfaceVariant = onSurfaceMuted,
-    error = red,
-    onError = background,
-)
+/** `true` si el fondo del tema es oscuro (decide el esquema base de Material
+ *  y el color de los íconos de la barra de estado). */
+val PandaPalette.isDark: Boolean get() = background.luminance() < 0.5f
+
+/** Contraste WCAG entre dos colores opacos. */
+private fun contrast(a: Color, b: Color): Float {
+    val la = a.luminance()
+    val lb = b.luminance()
+    return (maxOf(la, lb) + 0.05f) / (minOf(la, lb) + 0.05f)
+}
+
+/**
+ * Mapea la paleta a TODOS los roles de Material 3. Antes solo se llenaban los
+ * básicos y el resto (indicador de la barra de navegación, riel del slider,
+ * chips, menús, diálogos) quedaba con el lila por defecto de Material, fuera
+ * de la paleta del tema.
+ */
+private fun PandaPalette.toColorScheme(): ColorScheme {
+    val base = if (isDark) darkColorScheme() else lightColorScheme()
+    // Superficies opacas para lo que flota (diálogos, menús): las del tema
+    // pueden traer alfa para dejar ver el fondo animado.
+    val surfaceSolid = surface.compositeOver(background)
+    val surfaceHighSolid = surfaceHigh.compositeOver(background)
+    // Texto sobre un acento: el que más contraste dé entre fondo y texto.
+    fun on(c: Color): Color =
+        if (contrast(c, background) >= contrast(c, onSurface)) background else onSurface
+    fun tint(c: Color, alpha: Float): Color = c.copy(alpha = alpha).compositeOver(surfaceSolid)
+    return base.copy(
+        primary = yellow,
+        onPrimary = on(yellow),
+        primaryContainer = tint(yellow, 0.20f),
+        onPrimaryContainer = onSurface,
+        secondary = magenta,
+        onSecondary = on(magenta),
+        secondaryContainer = tint(yellow, 0.18f),
+        onSecondaryContainer = onSurface,
+        tertiary = cyan,
+        onTertiary = on(cyan),
+        tertiaryContainer = tint(cyan, 0.18f),
+        onTertiaryContainer = onSurface,
+        background = background,
+        onBackground = onSurface,
+        surface = surface,
+        onSurface = onSurface,
+        surfaceVariant = surfaceHigh,
+        onSurfaceVariant = onSurfaceMuted,
+        surfaceTint = Color.Transparent,
+        surfaceDim = background,
+        surfaceBright = surfaceHighSolid,
+        surfaceContainerLowest = background,
+        surfaceContainerLow = surfaceSolid,
+        surfaceContainer = surfaceSolid,
+        surfaceContainerHigh = surfaceHighSolid,
+        surfaceContainerHighest = surfaceHighSolid,
+        inverseSurface = onSurface,
+        inverseOnSurface = background,
+        inversePrimary = on(onSurface),
+        outline = onSurfaceMuted.copy(alpha = 0.60f).compositeOver(surfaceSolid),
+        outlineVariant = onSurfaceMuted.copy(alpha = 0.24f).compositeOver(surfaceSolid),
+        error = red,
+        onError = on(red),
+        errorContainer = tint(red, 0.20f),
+        onErrorContainer = onSurface,
+        scrim = Color.Black,
+    )
+}
 
 private fun PandaShapes.toMaterialShapes(): Shapes = Shapes(
     extraSmall = RoundedCornerShape(cornerSmall),
@@ -210,7 +264,15 @@ fun PandaControlTheme(
             colorScheme = theme.palette.toColorScheme(),
             typography = pandaTypography(theme.font),
             shapes = theme.shapes.toMaterialShapes(),
-            content = content,
-        )
+        ) {
+            // La app no envuelve las pantallas en un Surface (el fondo lo pinta
+            // ThemedBackground), así que el color de contenido por defecto hay
+            // que darlo aquí: sin esto, los íconos y textos sin color propio
+            // salían negros sobre el fondo oscuro.
+            CompositionLocalProvider(
+                LocalContentColor provides theme.palette.onSurface,
+                content = content,
+            )
+        }
     }
 }

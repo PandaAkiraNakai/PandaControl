@@ -1,4 +1,5 @@
 package io.github.pandaakira.apppanda.ui.sudo
+import io.github.pandaakira.apppanda.ui.components.pandaDeco
 import io.github.pandaakira.apppanda.ui.theme.LocalPandaShapes
 import io.github.pandaakira.apppanda.ui.theme.LocalPandaColors
 import io.github.pandaakira.apppanda.ui.theme.PandaTheme
@@ -167,19 +168,16 @@ fun SudoApprovalOverlay(app: PandaApp, theme: PandaTheme) {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(
-                    if (waiting > 0) "// SUDO REQUEST · +$waiting en cola" else "// SUDO REQUEST",
+                    pandaDeco(
+                        if (waiting > 0) "PEDIDO DE SUDO · $waiting MÁS EN ESPERA" else "PEDIDO DE SUDO",
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = LocalPandaColors.current.yellow,
                 )
                 Text(
-                    "¿Aprobar elevación de privilegios?",
-                    style = MaterialTheme.typography.headlineMedium,
+                    "$pcName quiere ejecutar un comando como administrador",
+                    style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    "en $pcName",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = LocalPandaColors.current.cyan,
                 )
 
                 if (req.prompt.isNotBlank()) {
@@ -191,15 +189,23 @@ fun SudoApprovalOverlay(app: PandaApp, theme: PandaTheme) {
                 }
 
                 if (req.command.isNotBlank()) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
+                    // El comando es lo que se aprueba: va destacado, en su
+                    // propio recuadro, para leerlo antes de decidir.
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(LocalPandaShapes.current.cornerSmall))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(12.dp),
+                    ) {
                         Text(
-                            "// COMANDO",
-                            style = MaterialTheme.typography.labelSmall,
+                            "Comando",
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
                             req.command,
-                            style = MaterialTheme.typography.bodyMedium.copy(
+                            style = MaterialTheme.typography.bodyLarge.copy(
                                 fontFamily = FontFamily.Monospace,
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
@@ -208,7 +214,7 @@ fun SudoApprovalOverlay(app: PandaApp, theme: PandaTheme) {
                 }
 
                 Text(
-                    "Timeout en ${remaining}s",
+                    "Si no respondes, se rechaza solo en $remaining s.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -281,11 +287,11 @@ private fun promptSudoBiometric(
     onDenied: () -> Unit,
 ) = confirmIdentity(
     activity = activity,
-    title = "Aprobar elevación sudo",
+    title = "Aprobar sudo en $pcName",
     subtitle = if (command.isNotBlank()) "Comando: ${command.take(70)}"
-               else "Elevación de privilegios en $pcName",
-    description = "Al confirmar tu identidad APRUEBAS esta solicitud de sudo en " +
-        "$pcName. Cancela para no aprobar.",
+               else "Ejecutar como administrador en $pcName",
+    description = "Al confirmar tu identidad apruebas este pedido de sudo en " +
+        "$pcName. Cancela para no aprobarlo.",
     onApproved = onApproved,
     onDenied = onDenied,
 )

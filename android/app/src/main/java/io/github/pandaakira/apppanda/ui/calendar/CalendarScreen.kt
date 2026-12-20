@@ -124,7 +124,7 @@ fun CalendarScreen(app: PandaApp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
                         ScreenHeader(
-                            "AGENDA",
+                            "Agenda",
                             "${month.month.getDisplayName(TextStyle.FULL, ES)
                                 .replaceFirstChar { it.uppercase() }} ${month.year}",
                         )
@@ -305,7 +305,7 @@ private fun EventoCard(ev: CalEvent, onClick: () -> Unit) {
         )
         if (ev.ubicacion.isNotBlank()) {
             Text(
-                "📍 ${ev.ubicacion}",
+                "Lugar: ${ev.ubicacion}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -319,7 +319,7 @@ private fun EventoCard(ev: CalEvent, onClick: () -> Unit) {
         }
         if (ev.recordatorioMin != null) {
             Text(
-                "🔔 ${reminderLabel(ev.recordatorioMin)}",
+                "Aviso: ${reminderLabel(ev.recordatorioMin)}",
                 style = MaterialTheme.typography.labelSmall,
                 color = LocalPandaColors.current.yellow,
             )

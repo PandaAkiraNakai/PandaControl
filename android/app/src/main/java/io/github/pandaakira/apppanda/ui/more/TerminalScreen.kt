@@ -68,7 +68,7 @@ fun TerminalScreen(app: PandaApp) {
     Column(
         Modifier.fillMaxSize().imePadding().padding(16.dp),
     ) {
-        ScreenHeader("TERMINAL", "bash -lc · como sergioc · sin sudo")
+        ScreenHeader("Terminal", "Ejecuta un comando en el PC con tu usuario, sin sudo")
         Spacer(Modifier.height(12.dp))
 
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

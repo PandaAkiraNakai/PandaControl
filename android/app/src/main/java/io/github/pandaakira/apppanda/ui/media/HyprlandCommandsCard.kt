@@ -123,7 +123,7 @@ fun HyprlandCommandsCard(app: PandaApp) {
         .map { g -> g.copy(cmds = g.cmds.filter { supported.isEmpty() || it.id in supported }) }
         .filter { it.cmds.isNotEmpty() }
 
-    PandaCard(title = "COMANDOS :: hyprland", accent = c.cyan) {
+    PandaCard(title = "VENTANAS Y ESCRITORIOS") {
         Text(
             "atajos del WM · toca para disparar",
             style = MaterialTheme.typography.bodySmall,

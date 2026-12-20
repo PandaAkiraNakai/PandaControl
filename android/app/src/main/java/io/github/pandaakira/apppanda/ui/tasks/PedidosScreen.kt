@@ -1,5 +1,6 @@
 package io.github.pandaakira.apppanda.ui.tasks
 
+import io.github.pandaakira.apppanda.ui.components.fmtDate
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -79,9 +80,9 @@ fun PedidosScreen(app: PandaApp) {
     ) {
         item {
             ScreenHeader(
-                "PEDIDOS",
-                data?.let { "${it.total} ${if (verHechos) "(todos)" else "activos"}" }
-                    ?: "cargando…",
+                "Pedidos",
+                data?.let { "${it.total} ${if (verHechos) "en total" else "por hacer"}" }
+                    ?: "Lo que tienes pendiente",
             )
         }
 
@@ -89,7 +90,7 @@ fun PedidosScreen(app: PandaApp) {
             FilterChip(
                 selected = verHechos,
                 onClick = { verHechos = !verHechos },
-                label = { Text("incluir hechos y cancelados") },
+                label = { Text("Ver también hechos y cancelados") },
             )
         }
 
@@ -99,8 +100,9 @@ fun PedidosScreen(app: PandaApp) {
         if (data != null && pedidos.isEmpty()) {
             item {
                 EmptyState(
-                    if (verHechos) "No hay pedidos en la base."
-                    else "No hay pedidos pendientes. 🎉",
+                    if (verHechos) "Todavía no hay ningún pedido."
+                    else "No tienes pedidos pendientes.",
+                    icon = io.github.pandaakira.apppanda.ui.theme.PandaIcons.checkCircle,
                 )
             }
         }
@@ -116,9 +118,20 @@ private fun PedidoCard(p: PedidoRow) {
     val tachado = p.estado == "hecho" || p.estado == "cancelado"
 
     PandaCard(
-        title = "${p.prioridad.uppercase()} · ${p.estado.replace('_', ' ')}",
+        title = "${p.prioridad.uppercase()} · ${p.estado.replace('_', ' ').uppercase()}",
         accent = if (tachado) estadoColor(p.estado) else accent,
-        modifier = Modifier.clickable { expanded = !expanded },
+        modifier = Modifier.clickable(
+            onClickLabel = if (expanded) "Ver menos" else "Ver más",
+        ) { expanded = !expanded },
+        trailing = {
+            if (p.vence.isNotBlank()) {
+                Text(
+                    "Vence ${fmtDate(p.vence)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = LocalPandaColors.current.orange,
+                )
+            }
+        },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -128,14 +141,6 @@ private fun PedidoCard(p: PedidoRow) {
                         else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            if (p.vence.isNotBlank()) {
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "vence ${p.vence}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LocalPandaColors.current.orange,
-                )
-            }
         }
 
         if (p.detalle.isNotBlank()) {
@@ -153,16 +158,17 @@ private fun PedidoCard(p: PedidoRow) {
                 if (p.notas.isNotBlank()) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "notas: ${p.notas}",
+                        "Notas: ${p.notas}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "creado ${p.creado} · act. ${p.actualizado}" +
-                        if (p.completado.isNotBlank()) " · hecho ${p.completado}" else "",
-                    style = MaterialTheme.typography.labelSmall,
+                    "Creado ${fmtDate(p.creado)} · actualizado ${fmtDate(p.actualizado)}" +
+                        if (p.completado.isNotBlank()) " · hecho ${fmtDate(p.completado)}" else "",
+                    // Fechas: sin el espaciado de los rótulos en mayúsculas.
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

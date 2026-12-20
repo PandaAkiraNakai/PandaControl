@@ -64,24 +64,24 @@ fun UnlockCard(
     val colors = LocalPandaColors.current
     val (title, text, accent) = when (current.state) {
         "login" -> Triple(
-            "SESIÓN :: pantalla de login",
+            "SESIÓN SIN INICIAR",
             "$pcName está en la pantalla de inicio de sesión. Desbloquear inicia " +
                 "sesión con tu contraseña, igual que al escribirla.",
             colors.orange,
         )
         "locked" -> Triple(
-            "SESIÓN :: bloqueada",
+            "SESIÓN BLOQUEADA",
             "La sesión de $pcName tiene la pantalla bloqueada.",
             colors.yellow,
         )
         else -> Triple(
-            "SESIÓN :: desbloqueada",
+            "SESIÓN EN USO",
             "La sesión de $pcName está en uso.",
             colors.green,
         )
     }
 
-    PandaCard(title = title, accent = accent, modifier = modifier) {
+    PandaCard(title = title, accent = accent, modifier = modifier, highlight = current.state != "unlocked") {
         Text(
             text,
             style = MaterialTheme.typography.bodySmall,

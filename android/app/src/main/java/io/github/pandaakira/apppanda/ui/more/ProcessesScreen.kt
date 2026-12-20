@@ -1,125 +1,107 @@
 package io.github.pandaakira.apppanda.ui.more
 
-import io.github.pandaakira.apppanda.ui.theme.LocalPandaColors
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.pandaakira.apppanda.PandaApp
-import io.github.pandaakira.apppanda.ui.components.ErrorCard
-import io.github.pandaakira.apppanda.ui.components.pandaDeco
+import io.github.pandaakira.apppanda.data.models.ProcessRow
+import io.github.pandaakira.apppanda.ui.components.ActionResultBanner
+import io.github.pandaakira.apppanda.ui.components.ConfirmDialog
 import io.github.pandaakira.apppanda.ui.components.PandaCard
-import io.github.pandaakira.apppanda.ui.components.ScreenHeader
+import io.github.pandaakira.apppanda.ui.components.PolledList
+import io.github.pandaakira.apppanda.ui.components.fmtNum
+import io.github.pandaakira.apppanda.ui.components.fmtPct
+import io.github.pandaakira.apppanda.ui.components.rememberActionExecutor
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-// ─── Procesos ────────────────────────────────────────────────────────────────
+// ─── Procesos (pestaña de Monitor) ───────────────────────────────────────────
+
+private val SORTS = listOf("cpu" to "Más CPU", "ram" to "Más RAM")
 
 @Composable
 fun ProcessesScreen(app: PandaApp) {
-    var sort by remember { mutableStateOf("cpu") }
-    var refresh by remember { mutableStateOf(0) }
-    var pending by remember {
-        mutableStateOf<io.github.pandaakira.apppanda.data.models.ProcessRow?>(null)
-    }
+    var sort by rememberSaveable { mutableStateOf("cpu") }
+    var reload by remember { mutableIntStateOf(0) }
+    var pending by remember { mutableStateOf<ProcessRow?>(null) }
     val api by app.repository.api.collectAsState()
-    var data by remember(sort, refresh) {
-        mutableStateOf<io.github.pandaakira.apppanda.data.models.ProcessesResponse?>(null)
-    }
-    var error by remember(sort, refresh) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val exec = io.github.pandaakira.apppanda.ui.components.rememberActionExecutor { api }
+    val exec = rememberActionExecutor { api }
 
-    io.github.pandaakira.apppanda.ui.components.PollingEffect(
-        api = api, key = sort to refresh, intervalMs = 8_000,
-        onResult = { data = it }, onError = { error = it },
-    ) { it.processes(sort = sort, limit = 20) }
-
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        item { ScreenHeader("PROCESSES :: TOP", "tap a un proceso para kill (TERM)") }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("cpu", "ram").forEach { s ->
-                    FilterChip(
-                        selected = sort == s,
-                        onClick = { sort = s },
-                        label = { Text(s.uppercase()) },
-                    )
-                }
-            }
-        }
-        error?.let { item { ErrorCard(it) } }
-        data?.let { d ->
-            item {
-                PandaCard(title = "TOP ${d.sort.uppercase()}", accent = LocalPandaColors.current.yellow) {
-                    MonoRow("PID", "USER", "%CPU", "%RAM", "COMM",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    d.rows.forEach { r ->
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .clickable(enabled = !exec.busy) { pending = r }
-                                .padding(vertical = 2.dp),
-                        ) {
-                            val mono = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = FontFamily.Monospace)
-                            Text(r.pid.padStart(6).take(6), style = mono,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.width(56.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(r.user.padEnd(10).take(10), style = mono,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.width(84.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(r.cpuPct.padStart(5).take(5), style = mono,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.width(40.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(r.ramPct.padStart(5).take(5), style = mono,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.width(40.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(r.comm.take(20), style = mono,
-                                color = MaterialTheme.colorScheme.onSurface)
-                        }
+    PolledList(
+        app = app, refreshKey = sort, reloadKey = reload, intervalMs = 8_000, skeletons = 1,
+        header = {
+            item(key = "orden") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SORTS.forEach { (id, label) ->
+                        FilterChip(
+                            selected = sort == id,
+                            onClick = { sort = id },
+                            label = { Text(label) },
+                        )
                     }
                 }
             }
+        },
+        fetch = { it.processes(sort = sort, limit = 20) },
+    ) { d ->
+        item(key = "tabla") {
+            PandaCard(title = "LOS 20 QUE MÁS USAN") {
+                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                    HeaderCell("Proceso", Modifier.weight(1f), TextAlign.Start)
+                    HeaderCell("CPU", Modifier.width(CPU_W), TextAlign.End)
+                    HeaderCell("RAM", Modifier.width(RAM_W), TextAlign.End)
+                }
+                d.rows.forEach { r ->
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    ProcessLine(r, enabled = !exec.busy) { pending = r }
+                }
+            }
         }
-        item { io.github.pandaakira.apppanda.ui.components.ActionResultBanner(exec) }
+        item(key = "ayuda") {
+            Text(
+                "Toca un proceso para cerrarlo. En CPU, 100 % equivale a un núcleo completo.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
+        item { ActionResultBanner(exec) }
     }
 
     pending?.let { p ->
-        io.github.pandaakira.apppanda.ui.components.ConfirmDialog(
-            title = pandaDeco("KILL ${p.pid}"),
-            message = "Enviar SIGTERM al proceso `${p.comm}` (PID ${p.pid}, " +
-                      "user ${p.user})?",
-            confirmLabel = "kill",
+        ConfirmDialog(
+            title = "¿Cerrar ${p.comm}?",
+            message = "Se le pedirá al proceso que termine (PID ${p.pid}, usuario ${p.user}). " +
+                "Lo que no haya guardado se pierde.",
+            confirmLabel = "Cerrar proceso",
             onConfirm = {
-                exec.run("kill ${p.pid}") { it.killProcess(p.pid) }
-                scope.launch { kotlinx.coroutines.delay(700); refresh++ }
+                exec.run("Cerrar ${p.comm}") { it.killProcess(p.pid) }
+                scope.launch { delay(700); reload++ }
                 pending = null
             },
             onDismiss = { pending = null },
@@ -127,21 +109,61 @@ fun ProcessesScreen(app: PandaApp) {
     }
 }
 
+private val CPU_W = 72.dp
+private val RAM_W = 64.dp
+
 @Composable
-private fun MonoRow(c1: String, c2: String, c3: String, c4: String, c5: String,
-                    color: Color = MaterialTheme.colorScheme.onSurface) {
+private fun HeaderCell(text: String, modifier: Modifier, align: TextAlign) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = align,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun ProcessLine(r: ProcessRow, enabled: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClickLabel = "Cerrar proceso", role = Role.Button, onClick = onClick)
+            .heightIn(min = 52.dp)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        val mono = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
-        Text(c1.padStart(6).take(6), style = mono, color = color, modifier = Modifier.width(56.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(c2.padEnd(10).take(10), style = mono, color = color, modifier = Modifier.width(84.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(c3.padStart(5).take(5), style = mono, color = color, modifier = Modifier.width(40.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(c4.padStart(5).take(5), style = mono, color = color, modifier = Modifier.width(40.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(c5.take(20), style = mono, color = color)
+        Column(Modifier.weight(1f)) {
+            Text(
+                r.comm,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "PID ${r.pid} · ${r.user}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            r.cpuPct.toDoubleOrNull()?.let { fmtPct(it) } ?: r.cpuPct,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            modifier = Modifier.width(CPU_W),
+        )
+        Text(
+            r.ramPct.toDoubleOrNull()?.let { "${fmtNum(it, 1)} %" } ?: r.ramPct,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            modifier = Modifier.width(RAM_W),
+        )
     }
 }

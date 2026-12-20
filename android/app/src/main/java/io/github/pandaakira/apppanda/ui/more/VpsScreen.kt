@@ -68,11 +68,22 @@ fun VpsScreen(app: PandaApp) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        item { ScreenHeader("VPS", "${hosts.size} hosts configurados") }
+        item {
+            ScreenHeader(
+                "Servidores",
+                if (hosts.size == 1) "1 servidor configurado" else "${hosts.size} servidores configurados",
+            )
+        }
         when {
-            api == null -> item { EmptyState("Configura el backend en Ajustes.") }
+            api == null -> item { EmptyState("Conecta un PC en Sistema, Ajustes para ver sus servidores.") }
             error != null -> item { ErrorCard(error!!) }
-            hosts.isEmpty() -> item { EmptyState("Sin VPS configurados en el backend.") }
+            hosts.isEmpty() -> item {
+                EmptyState(
+                    "No hay servidores configurados. Se agregan en la sección [vps] " +
+                        "de la configuración del servicio del PC.",
+                    icon = io.github.pandaakira.apppanda.ui.theme.PandaIcons.cloud,
+                )
+            }
             else -> {
                 item {
                     Row(
@@ -88,11 +99,20 @@ fun VpsScreen(app: PandaApp) {
                         }
                     }
                 }
+                if (selected == null) {
+                    item {
+                        Text(
+                            "Elige un servidor para ver su estado.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 selected?.let { alias ->
                     item {
-                        PandaCard(title = "SSH :: $alias", accent = LocalPandaColors.current.cyan) {
+                        PandaCard(title = "RESUMEN DE ${alias.uppercase()}") {
                             if (loadingSummary) {
-                                Text("Cargando…",
+                                Text("Conectando por SSH…",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             } else {

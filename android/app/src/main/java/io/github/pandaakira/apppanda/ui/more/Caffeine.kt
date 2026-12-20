@@ -58,9 +58,9 @@ internal fun CaffeineControl(api: PandaApi?, exec: ActionExecutor) {
     val c = caffeine ?: return
     CaffeineCard(c, fetchedAt = fetchedAt, busy = exec.busy) { on, minutes ->
         val what = when {
-            !on -> "Caffeine OFF"
-            minutes == null -> "Caffeine ON"
-            else -> "Caffeine ${caffeineLabel(minutes)}"
+            !on -> "Apagar cafeína"
+            minutes == null -> "Encender cafeína"
+            else -> "Cafeína por ${caffeineLabel(minutes)}"
         }
         exec.run(what) { it.setCaffeine(on, minutes) }
         scope.launch { kotlinx.coroutines.delay(700); refresh++ }
@@ -87,19 +87,19 @@ private fun CaffeineCard(
     val remaining = c.remainingS?.let { (it - (now - fetchedAt) / 1000).coerceAtLeast(0) }
     val accent = if (c.active) colors.green else MaterialTheme.colorScheme.onSurfaceVariant
 
-    PandaCard(title = "CAFFEINE", accent = accent) {
+    PandaCard(title = "CAFEÍNA", accent = accent, highlight = c.active) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (c.active) "Activo" else "Inactivo",
+                    if (c.active) "Encendida" else "Apagada",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     when {
-                        !c.active -> "el PC puede bloquearse por inactividad"
-                        remaining != null -> "se apaga en ${remainingLabel(remaining)}"
-                        else -> "sin límite de tiempo"
+                        !c.active -> "El PC puede bloquearse o suspenderse si no lo usas."
+                        remaining != null -> "El PC sigue despierto. Se apaga en ${remainingLabel(remaining)}."
+                        else -> "El PC sigue despierto hasta que la apagues."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -113,8 +113,8 @@ private fun CaffeineCard(
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            "mantener despierto por",
-            style = MaterialTheme.typography.labelSmall,
+            "Encender por un tiempo",
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(4.dp))

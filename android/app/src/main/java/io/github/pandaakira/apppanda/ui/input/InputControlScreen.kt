@@ -142,11 +142,11 @@ fun InputControlScreen(app: PandaApp) {
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
-        ScreenHeader("CONTROL REMOTO", "mouse · teclado")
+        ScreenHeader("Mouse y teclado", "Usa el celular como panel táctil del PC")
         Spacer(Modifier.height(12.dp))
 
         // ─── Touchpad ─────────────────────────────────────────────────────
-        PandaCard(title = "TOUCHPAD", accent = LocalPandaColors.current.green) {
+        PandaCard(title = "PANEL TÁCTIL") {
             Spacer(Modifier.height(8.dp))
             Box(
                 Modifier
@@ -252,11 +252,12 @@ fun InputControlScreen(app: PandaApp) {
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    "Un dedo: mover · toca para clic\n" +
-                        "Dos dedos: scroll · swipe →/← : atrás/adelante",
+                    "Un dedo: mueve el cursor. Toca para hacer clic.\n" +
+                        "Dos dedos: desplaza. Deslízalos a los lados para ir atrás o adelante.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = LocalPandaColors.current.green.copy(alpha = 0.5f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
 
@@ -280,7 +281,7 @@ fun InputControlScreen(app: PandaApp) {
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.padding(horizontal = 4.dp))
-                Text("Encontrar cursor", style = MaterialTheme.typography.labelMedium)
+                Text("Mostrar dónde está el cursor", style = MaterialTheme.typography.labelLarge)
             }
 
             Spacer(Modifier.height(8.dp))
@@ -290,13 +291,13 @@ fun InputControlScreen(app: PandaApp) {
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ClickBtn("Izq", Modifier.weight(2f), LocalPandaColors.current.green, api != null) {
+                ClickBtn("Clic", Modifier.weight(2f), LocalPandaColors.current.green, api != null) {
                     fire { it.mouseClick("left") }
                 }
-                ClickBtn("Med", Modifier.weight(1f), LocalPandaColors.current.cyan, api != null) {
+                ClickBtn("Medio", Modifier.weight(1.4f), LocalPandaColors.current.cyan, api != null) {
                     fire { it.mouseClick("middle") }
                 }
-                ClickBtn("Der", Modifier.weight(2f), LocalPandaColors.current.yellow, api != null) {
+                ClickBtn("Clic derecho", Modifier.weight(2f), LocalPandaColors.current.yellow, api != null) {
                     fire { it.mouseClick("right") }
                 }
             }
@@ -310,29 +311,29 @@ fun InputControlScreen(app: PandaApp) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "Scroll",
-                    style = MaterialTheme.typography.labelSmall,
+                    "Desplazar",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(end = 10.dp),
                 )
                 OutlinedButton(
                     onClick = { fire { it.mouseScroll("up") } },
                     enabled = api != null,
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(48.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                     shape = CircleShape,
                 ) {
-                    Icon(PandaIcons.keyboardArrowUp, contentDescription = null, tint = LocalPandaColors.current.green)
+                    Icon(PandaIcons.keyboardArrowUp, contentDescription = "Desplazar hacia arriba", tint = LocalPandaColors.current.green)
                 }
                 Spacer(Modifier.padding(horizontal = 6.dp))
                 OutlinedButton(
                     onClick = { fire { it.mouseScroll("down") } },
                     enabled = api != null,
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(48.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                     shape = CircleShape,
                 ) {
-                    Icon(PandaIcons.keyboardArrowDown, contentDescription = null, tint = LocalPandaColors.current.green)
+                    Icon(PandaIcons.keyboardArrowDown, contentDescription = "Desplazar hacia abajo", tint = LocalPandaColors.current.green)
                 }
             }
         }
@@ -347,7 +348,7 @@ fun InputControlScreen(app: PandaApp) {
         Spacer(Modifier.height(12.dp))
 
         // ─── Teclado ──────────────────────────────────────────────────────
-        PandaCard(title = "TECLADO", accent = LocalPandaColors.current.magenta) {
+        PandaCard(title = "TECLADO") {
             Spacer(Modifier.height(8.dp))
 
             val enabled = api != null
@@ -419,7 +420,7 @@ fun InputControlScreen(app: PandaApp) {
         Spacer(Modifier.height(12.dp))
 
         // ─── Portapapeles ─────────────────────────────────────────────────
-        PandaCard(title = "PORTAPAPELES", accent = LocalPandaColors.current.cyan) {
+        PandaCard(title = "PORTAPAPELES") {
             Spacer(Modifier.height(8.dp))
             Text(
                 "sincroniza texto con el PC (wl-clipboard)",
@@ -505,8 +506,9 @@ private fun ClickBtn(
             contentColor = color,
         ),
         shape = RoundedCornerShape(LocalPandaShapes.current.cornerSmall),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 12.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.labelMedium)
+        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
 

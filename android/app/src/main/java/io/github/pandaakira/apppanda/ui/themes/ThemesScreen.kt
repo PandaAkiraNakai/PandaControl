@@ -105,7 +105,7 @@ fun ThemesScreen(app: PandaApp) {
             app = app,
             name = "Pokédex Gen I (incluido)",
             colors = builtInColors,
-            meta = "mono · rounded · r18 · b2",
+            meta = themeMeta("mono", "rounded", 18, 2),
             cornerDp = 18,
             borderDp = 2,
             wallpapers = emptyList(),
@@ -124,8 +124,8 @@ fun ThemesScreen(app: PandaApp) {
     ) {
         item {
             ScreenHeader(
-                "TEMAS",
-                "carpetas = subcarpetas del PC · tap para aplicar",
+                "Temas",
+                "Toca uno para aplicarlo. Salen de la carpeta de temas del PC",
             )
         }
 
@@ -136,10 +136,10 @@ fun ThemesScreen(app: PandaApp) {
             item(key = "builtin") { builtIn() }
             when {
                 api == null -> item {
-                    EmptyState("Configura el backend en Ajustes para ver los temas de la carpeta.")
+                    EmptyState("Conecta un PC en Sistema, Ajustes para ver los temas de su carpeta.")
                 }
                 error != null -> item { ErrorCard(error!!) }
-                loaded == null -> item { EmptyState("Cargando temas…") }
+                loaded == null -> item { io.github.pandaakira.apppanda.ui.components.LoadingCard() }
                 else -> item {
                     EmptyState(
                         "Sin temas en la carpeta del PC. Deja un *.json (o una " +
@@ -160,7 +160,7 @@ fun ThemesScreen(app: PandaApp) {
                         app = app,
                         name = theme.name,
                         colors = theme.colors,
-                        meta = "${theme.font} · ${theme.iconStyle} · r${theme.corner} · b${theme.border}",
+                        meta = themeMeta(theme.font, theme.iconStyle, theme.corner, theme.border),
                         cornerDp = theme.corner,
                         borderDp = theme.border,
                         wallpapers = theme.backgroundImages,
@@ -342,4 +342,20 @@ private fun SwatchRow(colors: ThemeColors) {
             )
         }
     }
+}
+
+/** Rasgos del tema en palabras: letra, íconos y forma de las tarjetas. */
+private fun themeMeta(font: String, iconStyle: String, corner: Int, border: Int): String {
+    val letra = when (font.lowercase()) {
+        "mono" -> "Letra monoespaciada"
+        "sans" -> "Letra sin remates"
+        "serif" -> "Letra con remates"
+        else -> "Letra mixta"
+    }
+    val forma = when {
+        corner <= 4 -> "esquinas rectas"
+        corner <= 12 -> "esquinas suaves"
+        else -> "esquinas redondas"
+    }
+    return "$letra · $forma" + if (border > 0) " · con borde" else " · sin borde"
 }

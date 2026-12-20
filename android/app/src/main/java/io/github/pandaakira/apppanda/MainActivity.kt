@@ -1,10 +1,13 @@
 package io.github.pandaakira.apppanda
 
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -12,6 +15,7 @@ import io.github.pandaakira.apppanda.data.models.ThemeDef
 import io.github.pandaakira.apppanda.ui.nav.AppNav
 import io.github.pandaakira.apppanda.ui.theme.BuiltInTheme
 import io.github.pandaakira.apppanda.ui.theme.PandaControlTheme
+import io.github.pandaakira.apppanda.ui.theme.isDark
 import io.github.pandaakira.apppanda.ui.theme.toPandaTheme
 import io.github.pandaakira.apppanda.ui.themes.ThemedBackground
 import kotlinx.serialization.json.Json
@@ -45,6 +49,16 @@ class MainActivity : FragmentActivity() {
                         themeJson.decodeFromString(ThemeDef.serializer(), json).toPandaTheme()
                     }.getOrDefault(BuiltInTheme)
                 }
+            }
+            // Íconos de la barra de estado según el fondo del TEMA, no según
+            // el modo claro/oscuro del sistema: con el sistema en claro salían
+            // oscuros sobre el fondo oscuro de la app y no se veían.
+            val dark = theme.palette.isDark
+            DisposableEffect(dark) {
+                val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
+                            else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                onDispose {}
             }
             PandaControlTheme(theme = theme) {
                 ThemedBackground(app = app, theme = theme) {

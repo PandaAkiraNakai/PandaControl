@@ -70,13 +70,13 @@ fun ServicesListScreen(app: PandaApp) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        item { ScreenHeader("SERVICES", "auto-refresh 5s · units inexistentes filtradas") }
+        item { ScreenHeader("Servicios", "Programas de fondo del PC") }
         error?.let { item { ErrorCard(it) } }
         data?.let { d ->
             if (d.failed.isNotEmpty()) {
                 item {
-                    PandaCard(title = "FAILED :: ${d.failed.size}",
-                        accent = MaterialTheme.colorScheme.error) {
+                    PandaCard(title = if (d.failed.size == 1) "1 CAÍDO" else "${d.failed.size} CAÍDOS",
+                        accent = MaterialTheme.colorScheme.error, highlight = true) {
                         d.failed.forEach { unit ->
                             Text(unit,
                                 style = MaterialTheme.typography.bodyMedium.copy(
@@ -88,13 +88,16 @@ fun ServicesListScreen(app: PandaApp) {
                 }
             }
             item {
-                PandaCard(title = "WATCH :: ${d.watch.size}", accent = LocalPandaColors.current.cyan) {
+                PandaCard(title = "VIGILADOS") {
                     d.watch.forEach { row ->
-                        val isActive = row.state == "active"
                         KeyValueColored(
-                            row.unit, row.state,
-                            valueColor = if (isActive) LocalPandaColors.current.green
-                                         else MaterialTheme.colorScheme.onSurfaceVariant,
+                            row.unit.removeSuffix(".service"), serviceStateLabel(row.state),
+                            valueColor = when (row.state) {
+                                "active" -> LocalPandaColors.current.green
+                                "failed" -> MaterialTheme.colorScheme.error
+                                "activating", "deactivating", "reloading" -> LocalPandaColors.current.orange
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                         )
                     }
                 }
@@ -102,25 +105,31 @@ fun ServicesListScreen(app: PandaApp) {
             if (d.manageable.isNotEmpty()) {
                 items(d.manageable.size) { i ->
                     val unit = d.manageable[i]
-                    PandaCard(title = unit, accent = LocalPandaColors.current.yellow) {
+                    PandaCard(title = unit.removeSuffix(".service")) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.padding(top = 8.dp),
                         ) {
-                            listOf("start", "stop", "restart").forEach { act ->
+                            SERVICE_ACTIONS.forEach { (act, label) ->
                                 androidx.compose.material3.OutlinedButton(
                                     onClick = { pending = unit to act },
                                     enabled = !exec.busy,
                                     modifier = Modifier.weight(1f),
-                                ) { Text(act) }
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+                                ) { Text(label, maxLines = 1) }
                             }
                         }
                     }
                 }
             } else {
                 item {
-                    EmptyState("manageable está vacío en el config del backend " +
-                        "— agrega units para tener acciones aquí.")
+                    Text(
+                        "Para iniciar, detener o reiniciar servicios desde aquí, agrégalos " +
+                            "a services.manageable en la configuración del servicio del PC.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
                 }
             }
         }
@@ -129,17 +138,33 @@ fun ServicesListScreen(app: PandaApp) {
 
     pending?.let { (unit, act) ->
         io.github.pandaakira.apppanda.ui.components.ConfirmDialog(
-            title = pandaDeco("${act.uppercase()} $unit"),
-            message = "¿Ejecutar `systemctl $act $unit`?",
-            confirmLabel = act,
+            title = "¿${serviceActionLabel(act)} ${unit.removeSuffix(".service")}?",
+            message = "Se ejecutará systemctl $act $unit en el PC.",
+            confirmLabel = serviceActionLabel(act),
             onConfirm = {
-                exec.run("$act $unit") { it.serviceAction(unit, act) }
+                exec.run("${serviceActionLabel(act)} ${unit.removeSuffix(".service")}") { it.serviceAction(unit, act) }
                 scope.launch { kotlinx.coroutines.delay(700); refresh++ }
                 pending = null
             },
             onDismiss = { pending = null },
         )
     }
+}
+
+private val SERVICE_ACTIONS = listOf("start" to "Iniciar", "stop" to "Detener", "restart" to "Reiniciar")
+
+private fun serviceActionLabel(act: String): String =
+    SERVICE_ACTIONS.firstOrNull { it.first == act }?.second ?: act
+
+/** Estado de systemd en palabras. */
+private fun serviceStateLabel(state: String): String = when (state) {
+    "active" -> "Activo"
+    "inactive" -> "Detenido"
+    "failed" -> "Caído"
+    "activating" -> "Iniciando"
+    "deactivating" -> "Deteniéndose"
+    "reloading" -> "Recargando"
+    else -> state
 }
 
 @Composable

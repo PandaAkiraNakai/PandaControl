@@ -1,18 +1,28 @@
 package io.github.pandaakira.apppanda.ui.nav
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -21,6 +31,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.github.pandaakira.apppanda.PandaApp
+import io.github.pandaakira.apppanda.ui.components.Feedback
+import io.github.pandaakira.apppanda.ui.components.FeedbackSnackbar
+import io.github.pandaakira.apppanda.ui.components.LocalBackAction
+import io.github.pandaakira.apppanda.ui.components.LocalFeedback
 import io.github.pandaakira.apppanda.ui.home.HomeScreen
 import io.github.pandaakira.apppanda.ui.media.MediaTabScreen
 import io.github.pandaakira.apppanda.ui.files.FilesScreen
@@ -84,19 +98,35 @@ fun AppNav(app: PandaApp, theme: PandaTheme) {
         else -> "onboarding"
     }
 
+    val snackbarHost = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val feedback = remember(snackbarHost, scope) { Feedback(snackbarHost, scope) }
+
+    val current = navController.currentBackStackEntryAsState().value?.destination
+    val isTopLevel = current == null || tabs.any { d ->
+        current.hierarchy.any { it.route == d.route }
+    }
+    // Flecha de volver en las pantallas a las que se entra desde una pestaña.
+    val goBack: (() -> Unit)? = remember(isTopLevel, current?.route) {
+        if (isTopLevel || current?.route == "onboarding") null
+        else ({ navController.popBackStack(); Unit })
+    }
+
+    CompositionLocalProvider(LocalFeedback provides feedback, LocalBackAction provides goBack) {
     Scaffold(
         // Transparente para que el fondo del tema (color o imagen) se vea
         // detrás del contenido; lo pinta ThemedBackground.
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        snackbarHost = { SnackbarHost(snackbarHost) { FeedbackSnackbar(it) } },
         bottomBar = {
-            val current = navController.currentBackStackEntryAsState().value?.destination
-            val isTopLevel = tabs.any { d ->
-                current?.hierarchy?.any { it.route == d.route } == true
-            }
-            if (isTopLevel) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+            if (isTopLevel && current != null) {
+                val scheme = MaterialTheme.colorScheme
+                NavigationBar(
+                    containerColor = scheme.surface,
+                    tonalElevation = 0.dp,
+                ) {
                     tabs.forEach { dest ->
-                        val selected = current?.hierarchy?.any { it.route == dest.route } == true
+                        val selected = current.hierarchy.any { it.route == dest.route }
                         NavigationBarItem(
                             selected = selected,
                             onClick = {
@@ -108,10 +138,23 @@ fun AppNav(app: PandaApp, theme: PandaTheme) {
                                     restoreState = true
                                 }
                             },
-                            icon = {
-                                Icon(tabIcon(dest), contentDescription = dest.label)
+                            // El nombre ya está en la etiqueta: sin descripción
+                            // el lector de pantalla no lo dice dos veces.
+                            icon = { Icon(tabIcon(dest), contentDescription = null) },
+                            label = {
+                                Text(
+                                    dest.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                )
                             },
-                            label = { Text(dest.label, style = MaterialTheme.typography.labelSmall) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = scheme.primary,
+                                selectedTextColor = scheme.primary,
+                                indicatorColor = scheme.primary.copy(alpha = 0.16f),
+                                unselectedIconColor = scheme.onSurfaceVariant,
+                                unselectedTextColor = scheme.onSurfaceVariant,
+                            ),
                         )
                     }
                 }
@@ -122,6 +165,11 @@ fun AppNav(app: PandaApp, theme: PandaTheme) {
             navController = navController,
             startDestination = startDestination,
             modifier = Modifier.padding(padding),
+            // Fundido corto: el de fábrica dura 700 ms y la app se siente lenta.
+            enterTransition = { fadeIn(tween(180)) },
+            exitTransition = { fadeOut(tween(120)) },
+            popEnterTransition = { fadeIn(tween(180)) },
+            popExitTransition = { fadeOut(tween(120)) },
         ) {
             composable(Dest.Home.route) {
                 HomeScreen(
@@ -181,6 +229,7 @@ fun AppNav(app: PandaApp, theme: PandaTheme) {
                 )
             }
         }
+    }
     }
 
     // Las solicitudes sudo se encolan también desde la UI, no solo desde

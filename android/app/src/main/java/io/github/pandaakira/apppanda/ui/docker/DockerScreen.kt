@@ -63,6 +63,53 @@ private fun stateColor(state: String): Color = when (state) {
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
+private fun dockerActionLabel(act: String): String = when (act) {
+    "start" -> "Iniciar"
+    "stop" -> "Detener"
+    "restart" -> "Reiniciar"
+    else -> act
+}
+
+/** Traduce el estado que escribe Docker ("Up 8 hours (healthy)"). */
+private fun dockerStatusEs(status: String): String {
+    var s = status
+    listOf(
+        "Up About an hour" to "En marcha hace cerca de una hora",
+        "Up About a minute" to "En marcha hace cerca de un minuto",
+        "Up Less than a second" to "Recién iniciado",
+        "Up " to "En marcha hace ",
+        "Exited " to "Se detuvo ",
+        "Restarting " to "Reiniciando ",
+        "Created" to "Creado, sin iniciar",
+        " ago" to "",
+        "(healthy)" to "· sano",
+        "(unhealthy)" to "· con problemas",
+        "(health: starting)" to "· comprobando",
+        "(Paused)" to "· en pausa",
+        " seconds" to " s", " second" to " s",
+        " minutes" to " min", " minute" to " min",
+        " hours" to " h", " hour" to " h",
+        " days" to " días", " day" to " día",
+        " weeks" to " semanas", " week" to " semana",
+        " months" to " meses", " month" to " mes",
+    ).forEach { (en, es) -> s = s.replace(en, es) }
+    // "Se detuvo (0) 3 días" → "Se detuvo hace 3 días (código 0)"
+    Regex("""^Se detuvo \((\d+)\) (.+)$""").matchEntire(s)?.let { m ->
+        s = "Se detuvo hace ${m.groupValues[2]} (código ${m.groupValues[1]})"
+    }
+    return s
+}
+
+private fun dockerStateLabel(state: String): String = when (state) {
+    "running" -> "En marcha"
+    "paused" -> "En pausa"
+    "restarting" -> "Reiniciando"
+    "exited" -> "Detenido"
+    "dead" -> "Caído"
+    "created" -> "Creado"
+    else -> state
+}
+
 @Composable
 fun DockerScreen(app: PandaApp) {
     val api by app.repository.api.collectAsState()
@@ -95,20 +142,22 @@ fun DockerScreen(app: PandaApp) {
     ) {
         item {
             ScreenHeader(
-                "DOCKER",
-                data?.let { "${it.total} contenedores · auto-refresh 5s" }
-                    ?: "cargando…",
+                "Docker",
+                data?.let { d ->
+                    val up = d.containers.count { it.state == "running" }
+                    "$up de ${d.total} contenedores en marcha"
+                } ?: "Contenedores del PC",
             )
         }
 
         error?.let { item { ErrorCard(it) } }
         data?.error?.let { item { ErrorCard(it) } }
         data?.takeIf { !it.enabled }?.let {
-            item { EmptyState("Docker deshabilitado en el config del backend.") }
+            item { EmptyState("Docker está desactivado en la configuración del servicio del PC.") }
         }
 
         if (data?.enabled == true && data?.containers?.isEmpty() == true) {
-            item { EmptyState("No hay contenedores.") }
+            item { EmptyState("No hay contenedores creados.", icon = io.github.pandaakira.apppanda.ui.theme.PandaIcons.inventory2) }
         }
 
         items(data?.containers ?: emptyList(), key = { it.id + it.name }) { c ->
@@ -125,11 +174,11 @@ fun DockerScreen(app: PandaApp) {
 
     pending?.let { (name, act) ->
         ConfirmDialog(
-            title = pandaDeco("${act.uppercase()} $name"),
-            message = "¿Ejecutar `docker $act $name`?",
-            confirmLabel = act,
+            title = "¿${dockerActionLabel(act)} $name?",
+            message = "Se ejecutará docker $act $name en el PC.",
+            confirmLabel = dockerActionLabel(act),
             onConfirm = {
-                exec.run("$act $name") { it.dockerAction(name, act) }
+                exec.run("${dockerActionLabel(act)} $name") { it.dockerAction(name, act) }
                 scope.launch { kotlinx.coroutines.delay(800); refresh++ }
                 pending = null
             },
@@ -162,7 +211,7 @@ private fun ContainerCard(
         }
     }
 
-    PandaCard(title = c.image, accent = accent) {
+    PandaCard(title = c.image, accent = MaterialTheme.colorScheme.onSurfaceVariant) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
@@ -178,7 +227,7 @@ private fun ContainerCard(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                c.state,
+                dockerStateLabel(c.state),
                 style = MaterialTheme.typography.labelMedium,
                 color = accent,
             )
@@ -186,7 +235,7 @@ private fun ContainerCard(
 
         Spacer(Modifier.height(2.dp))
         Text(
-            c.status,
+            dockerStatusEs(c.status),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -206,21 +255,25 @@ private fun ContainerCard(
                 OutlinedButton(
                     onClick = { onAction("restart") }, enabled = !busy,
                     modifier = Modifier.weight(1f),
-                ) { Text("restart") }
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                ) { Text("Reiniciar", maxLines = 1) }
                 OutlinedButton(
                     onClick = { onAction("stop") }, enabled = !busy,
                     modifier = Modifier.weight(1f),
-                ) { Text("stop") }
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                ) { Text("Detener", maxLines = 1) }
             } else {
                 OutlinedButton(
                     onClick = { onAction("start") }, enabled = !busy,
                     modifier = Modifier.weight(1f),
-                ) { Text("start") }
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                ) { Text("Iniciar", maxLines = 1) }
             }
             OutlinedButton(
                 onClick = { expanded = !expanded },
                 modifier = Modifier.weight(1f),
-            ) { Text(if (expanded) "ocultar" else "logs") }
+                contentPadding = PaddingValues(horizontal = 6.dp),
+            ) { Text(if (expanded) "Ocultar" else "Registro", maxLines = 1) }
         }
 
         AnimatedVisibility(visible = expanded) {
@@ -229,10 +282,10 @@ private fun ContainerCard(
                 val lines = logs
                 when {
                     lines == null && logsError == null ->
-                        Text("cargando logs…", style = MaterialTheme.typography.bodySmall,
+                        Text("Cargando el registro…", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     lines != null && lines.isEmpty() ->
-                        Text("(sin logs)", style = MaterialTheme.typography.bodySmall,
+                        Text("El contenedor no ha escrito nada.", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     lines != null -> Box(
                         Modifier

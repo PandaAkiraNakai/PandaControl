@@ -1,4 +1,9 @@
 package io.github.pandaakira.apppanda.ui.files
+import io.github.pandaakira.apppanda.ui.components.pandaSurface
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import io.github.pandaakira.apppanda.ui.theme.PandaIcons
 import io.github.pandaakira.apppanda.ui.theme.LocalPandaShapes
 import io.github.pandaakira.apppanda.ui.theme.BuiltInPalette
 import io.github.pandaakira.apppanda.ui.theme.LocalPandaColors
@@ -93,7 +98,14 @@ fun FilesScreen(app: PandaApp) {
     var bannerColor by remember { mutableStateOf(BuiltInPalette.green) }
     val okColor = LocalPandaColors.current.green
     val errColor = MaterialTheme.colorScheme.error
+    // Los avisos salen flotantes, como en el resto de la app; la franja de
+    // abajo queda solo de respaldo.
+    val feedback = io.github.pandaakira.apppanda.ui.components.LocalFeedback.current
     fun setBanner(text: String, color: Color = okColor) {
+        if (feedback != null) {
+            feedback.show(text, color != errColor)
+            return
+        }
         banner = text; bannerColor = color
     }
 
@@ -116,8 +128,8 @@ fun FilesScreen(app: PandaApp) {
                 false to ("error: " + (e.message?.take(80) ?: e::class.simpleName))
             }
             working = false
-            if (res.first) setBanner("✓ ${res.second}", okColor)
-            else setBanner("✗ ${res.second}", errColor)
+            if (res.first) setBanner(res.second, okColor)
+            else setBanner("No se pudo subir: ${res.second}", errColor)
             refresh++
         }
     }
@@ -145,18 +157,18 @@ fun FilesScreen(app: PandaApp) {
                 withContext(Dispatchers.IO) { block(client) }
             } catch (e: Exception) {
                 working = false
-                setBanner("✗ $label · ${e.message?.take(80) ?: e::class.simpleName}", errColor)
+                setBanner("$label · ${e.message?.take(80) ?: e::class.simpleName}", errColor)
                 return@launch
             }
             working = false
-            if (r.ok) setBanner("✓ $label", okColor)
-            else setBanner("✗ $label · ${r.result.ifBlank { r.error.orEmpty() }}", errColor)
+            if (r.ok) setBanner("$label · listo", okColor)
+            else setBanner("$label · ${r.result.ifBlank { r.error.orEmpty() }}", errColor)
             refresh++
         }
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        ScreenHeader("ARCHIVOS", listing?.path ?: "navegador de archivos del PC")
+        ScreenHeader("Archivos", listing?.path ?: "Carpetas compartidas del PC")
         Spacer(Modifier.height(8.dp))
 
         indexError?.let { ErrorCard(it); Spacer(Modifier.height(8.dp)) }
@@ -201,7 +213,11 @@ fun FilesScreen(app: PandaApp) {
                     containerColor = LocalPandaColors.current.green.copy(alpha = 0.25f),
                     contentColor = LocalPandaColors.current.green,
                 ),
-            ) { Text(if (working) "…" else "⬆ Subir aquí") }
+            ) {
+                Icon(PandaIcons.upload, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(if (working) "Trabajando…" else "Subir aquí", maxLines = 1)
+            }
             Button(
                 onClick = { showNewFolder = true },
                 enabled = !working && api != null,
@@ -210,7 +226,11 @@ fun FilesScreen(app: PandaApp) {
                     containerColor = LocalPandaColors.current.cyan.copy(alpha = 0.25f),
                     contentColor = LocalPandaColors.current.cyan,
                 ),
-            ) { Text("＋ Carpeta") }
+            ) {
+                Icon(PandaIcons.add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Carpeta nueva", maxLines = 1)
+            }
         }
 
         Spacer(Modifier.height(8.dp))
@@ -269,33 +289,33 @@ fun FilesScreen(app: PandaApp) {
             text = {
                 Column {
                     if (!f.isDir) {
-                        DialogAction("⬇  Descargar al celular") {
+                        DialogAction("Descargar al celular", PandaIcons.download) {
                             actionTarget = null
                             val client = api ?: return@DialogAction
                             working = true
                             scope.launch {
                                 val err = downloadToPhone(context, client, dirIdx, rel, f.name)
                                 working = false
-                                if (err == null) setBanner("✓ ${f.name} en Downloads", okColor)
-                                else setBanner("✗ $err", errColor)
+                                if (err == null) setBanner("${f.name} quedó en Descargas del celular", okColor)
+                                else setBanner("No se pudo descargar: $err", errColor)
                             }
                         }
                     }
-                    DialogAction("↗  Abrir en el PC") {
+                    DialogAction("Abrir en el PC", PandaIcons.openInNew) {
                         actionTarget = null
                         fileAction("Abrir ${f.name}", okColor) { it.filesOpen(dirIdx, rel, f.name) }
                     }
-                    DialogAction("✎  Renombrar") {
+                    DialogAction("Renombrar", PandaIcons.edit) {
                         actionTarget = null; renameTarget = f
                     }
-                    DialogAction("🗑  Borrar", color = errColor) {
+                    DialogAction("Borrar", PandaIcons.deleteIcon, color = errColor) {
                         actionTarget = null; deleteTarget = f
                     }
                 }
             },
             confirmButton = {},
             dismissButton = { TextButton(onClick = { actionTarget = null }) { Text("Cerrar") } },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
     }
 
@@ -321,7 +341,7 @@ fun FilesScreen(app: PandaApp) {
                 ) { Text("Crear") }
             },
             dismissButton = { TextButton(onClick = { showNewFolder = false }) { Text("Cancelar") } },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
     }
 
@@ -348,7 +368,7 @@ fun FilesScreen(app: PandaApp) {
                 ) { Text("Renombrar") }
             },
             dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Cancelar") } },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
     }
 
@@ -372,25 +392,32 @@ fun FilesScreen(app: PandaApp) {
                 }) { Text("Borrar", color = errColor) }
             },
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancelar") } },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
     }
 }
 
 @Composable
-private fun DialogAction(label: String, color: Color = MaterialTheme.colorScheme.onSurface, onClick: () -> Unit) {
+private fun DialogAction(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    onClick: () -> Unit,
+) {
     TextButton(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(label, color = color, modifier = Modifier.fillMaxWidth())
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(label, color = color, modifier = Modifier.weight(1f))
     }
 }
 
 @Composable
 private fun Breadcrumb(rel: String, onCrumb: (String) -> Unit) {
     val crumbs = buildList {
-        add("⌂" to "")
+        add("Inicio" to "")
         if (rel.isNotEmpty()) {
             var acc = ""
             rel.split('/').forEach { part ->
@@ -428,8 +455,11 @@ private fun UpRow(enabled: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("📁  ..", style = MaterialTheme.typography.bodyMedium,
-            color = LocalPandaColors.current.cyan)
+        Icon(PandaIcons.arrowBack, contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text("Subir un nivel", style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -445,28 +475,39 @@ private fun FileRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(LocalPandaShapes.current.corner))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(LocalPandaShapes.current.border, accent.copy(alpha = 0.4f), RoundedCornerShape(LocalPandaShapes.current.corner))
-            .combinedClickable(enabled = enabled, onClick = onTap, onLongClick = onLongPress)
+            .pandaSurface()
+            .combinedClickable(
+                enabled = enabled,
+                onClickLabel = if (file.isDir) "Abrir carpeta" else "Ver acciones",
+                onLongClickLabel = "Ver acciones",
+                onClick = onTap, onLongClick = onLongPress,
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(if (file.isDir) "📁" else "📄", modifier = Modifier.padding(end = 10.dp))
+        Icon(
+            if (file.isDir) PandaIcons.folder else PandaIcons.insertDriveFile,
+            contentDescription = if (file.isDir) "Carpeta" else "Archivo",
+            tint = accent,
+            modifier = Modifier.padding(end = 12.dp).size(24.dp),
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 file.name,
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 if (file.isDir) humanMtime(file.mtime)
                 else "${humanSize(file.size)} · ${humanMtime(file.mtime)}",
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(if (file.isDir) "›" else "⋮", color = accent, style = MaterialTheme.typography.titleMedium)
+        if (file.isDir) {
+            Icon(PandaIcons.chevronRight, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

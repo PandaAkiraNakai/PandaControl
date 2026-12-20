@@ -1,4 +1,6 @@
 package io.github.pandaakira.apppanda.ui.settings
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import io.github.pandaakira.apppanda.ui.theme.LocalPandaColors
 
 import android.Manifest
@@ -73,7 +75,7 @@ fun SettingsScreen(app: PandaApp) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ScreenHeader("SETTINGS", "perfiles · notificaciones · permisos")
+        ScreenHeader("Ajustes", "Tus PCs, las notificaciones y los permisos de la app")
 
         // ─── Perfiles (selector multi-PC) ─────────────────────────────────
         ProfilesCard(app = app)
@@ -91,14 +93,14 @@ fun SettingsScreen(app: PandaApp) {
         PermissionsCard()
 
         // ─── Acerca de ───────────────────────────────────────────────────
-        PandaCard(title = "ABOUT", accent = LocalPandaColors.current.magenta) {
+        PandaCard(title = "ACERCA DE", accent = MaterialTheme.colorScheme.onSurfaceVariant) {
             Text(
-                "Panda Control · panel para controlar tus PCs Linux desde el celular.",
+                "Panda Control: maneja tus PCs con Linux desde el celular.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                "Conectado vía Tailscale tailnet. Auth: identidad Tailscale (PandaAkiraNakai@github) o Bearer token.",
+                "Se conecta solo por tu red de Tailscale, con un token por PC. No pasa por servidores de terceros.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -119,9 +121,9 @@ private fun ProfilesCard(app: PandaApp) {
     // null = mostrando la lista; Profile con id "" = alta; con id = edición.
     var editing by remember { mutableStateOf<Profile?>(null) }
 
-    PandaCard(title = "PERFILES", accent = LocalPandaColors.current.yellow) {
+    PandaCard(title = "TUS PCS") {
         Text(
-            "Cada perfil es un PC con su backend. Cambiá de perfil para controlar otra máquina por la misma tailnet.",
+            "Cada PC que controlas con la app. Elige uno para que las pantallas muestren ese equipo.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -129,7 +131,7 @@ private fun ProfilesCard(app: PandaApp) {
 
         if (profiles.isEmpty()) {
             Text(
-                "Todavía no hay perfiles. Agrega tu primer PC.",
+                "Todavía no hay ningún PC. Agrega el primero.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = LocalPandaColors.current.yellow,
             )
@@ -149,7 +151,11 @@ private fun ProfilesCard(app: PandaApp) {
         OutlinedButton(
             onClick = { editing = Profile(id = "", name = "", baseUrl = "") },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("+ Agregar perfil") }
+        ) {
+            Icon(PandaIcons.add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Agregar un PC")
+        }
     }
 
     editing?.let { prof ->
@@ -181,12 +187,12 @@ private fun ProfileRow(
         RadioButton(selected = active, onClick = onSelect)
         Column(modifier = Modifier.weight(1f).clickable { onSelect() }) {
             Text(
-                profile.name.ifBlank { "(sin nombre)" },
+                profile.name.ifBlank { "Sin nombre" },
                 style = MaterialTheme.typography.titleSmall,
                 color = if (active) LocalPandaColors.current.green else MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                profile.baseUrl.ifBlank { "—" },
+                profile.baseUrl.removePrefix("http://").ifBlank { "Sin dirección" },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -230,7 +236,7 @@ private fun ProfileEditorCard(
     fun computeBaseUrl() = "http://${host.trim()}:${port.trim().ifBlank { "8890" }}"
 
     PandaCard(
-        title = if (initial.id.isBlank()) "NUEVO PERFIL" else "EDITAR PERFIL",
+        title = if (initial.id.isBlank()) "NUEVO PC" else "EDITAR PC",
         accent = LocalPandaColors.current.cyan,
     ) {
         OutlinedTextField(
@@ -244,7 +250,8 @@ private fun ProfileEditorCard(
         OutlinedTextField(
             value = host, onValueChange = { host = it },
             label = { Text("Host") },
-            placeholder = { Text("100.64.0.5  (IP Tailscale)") },
+            placeholder = { Text("100.64.0.5") },
+            supportingText = { Text("La IP de Tailscale del PC") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -259,7 +266,7 @@ private fun ProfileEditorCard(
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = token, onValueChange = { token = it },
-            label = { Text("Bearer token (opcional con Tailscale auth)") },
+            label = { Text("Token de acceso") },
             singleLine = true,
             visualTransformation = if (tokenVisible) VisualTransformation.None
                                    else PasswordVisualTransformation(),
@@ -277,7 +284,7 @@ private fun ProfileEditorCard(
         OutlinedTextField(
             value = wolMac, onValueChange = { wolMac = it.trim() },
             label = { Text("MAC para encender (Wake-on-LAN)") },
-            placeholder = { Text("se detecta sola con el PC encendido") },
+            placeholder = { Text("Se detecta sola con el PC encendido") },
             singleLine = true,
             isError = wolMac.isNotBlank() && !WakeOnLan.isValidMac(wolMac),
             trailingIcon = {
@@ -295,11 +302,11 @@ private fun ProfileEditorCard(
                                     testResult = "MAC de ${iface.name}: ${iface.mac}"
                                 } else {
                                     testOk = false
-                                    testResult = "el PC no tiene tarjeta cableada"
+                                    testResult = "El PC no tiene tarjeta de red por cable."
                                 }
                             } catch (e: Exception) {
                                 testOk = false
-                                testResult = "no se pudo detectar (¿PC apagado o backend viejo?)"
+                                testResult = "No se pudo detectar. Revisa que el PC esté encendido y con el servicio al día."
                             } finally {
                                 api.close(); busy = false
                             }
@@ -320,10 +327,11 @@ private fun ProfileEditorCard(
                         try {
                             val sys = withContext(Dispatchers.IO) { api.systemStatus() }
                             testOk = true
-                            testResult = "OK · ${sys.hostname} · ${sys.cpu.cores} cores"
+                            testResult = "Conectado con ${sys.hostname} (${sys.cpu.cores} núcleos)."
                         } catch (e: Exception) {
                             testOk = false
-                            testResult = "fallo: ${e.message?.take(100) ?: e::class.simpleName}"
+                            val raw = e.message?.take(160) ?: e::class.simpleName.orEmpty()
+                            testResult = io.github.pandaakira.apppanda.ui.components.friendlyError(raw) ?: raw
                         } finally {
                             api.close(); busy = false
                         }
@@ -397,16 +405,16 @@ private fun PushNotificationsCard(app: PandaApp) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    PandaCard(title = "NOTIFICACIONES PUSH", accent = LocalPandaColors.current.cyan) {
+    PandaCard(title = "NOTIFICACIONES") {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(
-                    "Notificaciones push",
+                    "Avisos del PC en el celular",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    "Mantiene un service en background conectado al SSE. Dispara notificaciones del sistema para alertas CPU/RAM/temps, servicios failed, boot.",
+                    "Deja la app conectada en segundo plano para avisarte de alertas de CPU, RAM o temperatura, servicios caídos y arranques del PC.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -447,16 +455,16 @@ private fun NotificationFilterCard(app: PandaApp) {
     val pushEnabled by app.settings.pushEnabled.collectAsState(initial = false)
     val scope = rememberCoroutineScope()
 
-    PandaCard(title = "QUÉ NOTIFICAR", accent = LocalPandaColors.current.cyan) {
+    PandaCard(title = "QUÉ NOTIFICAR") {
         Text(
-            "Elige qué eventos disparan notificación. Las solicitudes sudo siempre llegan.",
+            "Elige de qué quieres que te avise. Los pedidos de sudo llegan siempre.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (!pushEnabled) {
             Spacer(Modifier.height(6.dp))
             Text(
-                "Activa las notificaciones push de arriba para que esto tenga efecto.",
+                "Activa los avisos de arriba para que esto tenga efecto.",
                 style = MaterialTheme.typography.labelSmall,
                 color = LocalPandaColors.current.yellow,
             )
@@ -531,7 +539,7 @@ private fun PermissionsCard() {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    PandaCard(title = "PERMISOS", accent = LocalPandaColors.current.yellow) {
+    PandaCard(title = "PERMISOS") {
         PermissionRow(
             label = "Mostrar notificaciones",
             granted = notifGranted,
@@ -543,7 +551,7 @@ private fun PermissionsCard() {
         )
         Spacer(Modifier.height(8.dp))
         PermissionRow(
-            label = "Ignorar optimización de batería",
+            label = "Funcionar sin ahorro de batería",
             granted = batteryIgnored,
             onRequest = {
                 @SuppressLint("BatteryLife")
@@ -575,8 +583,8 @@ private fun PermissionsCard() {
             Text("Abrir ajustes de la app en Android")
         }
         Text(
-            "Si las notifs no llegan con la pantalla apagada: pide la excepción de batería de arriba. " +
-                "Honor / Xiaomi además requieren activar manualmente \"Inicio automático\" y poner la batería de la app en \"Sin restricciones\" desde los ajustes del sistema.",
+            "Si los avisos no llegan con la pantalla apagada, da el permiso de batería de arriba. " +
+                "En Honor y Xiaomi además hay que activar a mano \"Inicio automático\" y dejar la batería de la app en \"Sin restricciones\", desde los ajustes del sistema.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),
@@ -591,7 +599,7 @@ private fun PermissionRow(label: String, granted: Boolean, onRequest: () -> Unit
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f))
         if (granted) {
-            Text("✓ permitido",
+            Text("Permitido",
                 style = MaterialTheme.typography.bodyMedium, color = LocalPandaColors.current.green)
         } else {
             OutlinedButton(onClick = onRequest) { Text("Pedir") }

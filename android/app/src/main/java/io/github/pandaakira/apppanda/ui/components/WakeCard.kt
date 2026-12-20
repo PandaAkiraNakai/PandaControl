@@ -82,9 +82,9 @@ fun WakeCard(app: PandaApp, modifier: Modifier = Modifier) {
         }
     }
 
-    PandaCard(title = "ENCENDER :: wake-on-lan", accent = colors.green, modifier = modifier) {
+    PandaCard(title = "ENCENDER A DISTANCIA", accent = colors.green, modifier = modifier) {
         Text(
-            "Enciende $pcName con un magic packet a ${WakeOnLan.normalizeMac(target.wolMac)}.",
+            "Despierta a $pcName por la red (Wake-on-LAN, ${WakeOnLan.normalizeMac(target.wolMac)}).",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

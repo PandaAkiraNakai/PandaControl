@@ -35,7 +35,6 @@ import io.github.pandaakira.apppanda.ui.more.CaffeineControl
 import io.github.pandaakira.apppanda.ui.more.MasterVolumeCard
 import io.github.pandaakira.apppanda.ui.more.ScenesCard
 import io.github.pandaakira.apppanda.ui.more.rememberAppIcons
-import io.github.pandaakira.apppanda.ui.theme.LocalPandaColors
 import kotlinx.coroutines.launch
 
 /** Cuántas apps (en el orden del config del backend) muestra Rápido. */
@@ -78,9 +77,9 @@ fun QuickScreen(app: PandaApp, onNavigate: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        item { ScreenHeader("RÁPIDO", "lo de todos los días") }
+        item { ScreenHeader("Rápido", "Lo de todos los días, a un toque") }
         if (api == null) {
-            item { EmptyState("Configura el backend en Ajustes.") }
+            item { EmptyState("Conecta un PC en Sistema, Ajustes para usar los accesos rápidos.") }
             return@LazyColumn
         }
 
@@ -92,7 +91,7 @@ fun QuickScreen(app: PandaApp, onNavigate: (String) -> Unit) {
 
         if (quickApps.isNotEmpty()) {
             item {
-                PandaCard(title = "APPS", accent = LocalPandaColors.current.cyan) {
+                PandaCard(title = "APPS") {
                     quickApps.chunked(3).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             row.forEach { a ->
@@ -110,7 +109,7 @@ fun QuickScreen(app: PandaApp, onNavigate: (String) -> Unit) {
                         Row(Modifier, verticalAlignment = Alignment.CenterVertically) {
                             Spacer(Modifier.weight(1f))
                             TextButton(onClick = { onNavigate("apps") }) {
-                                Text("ver todas (${apps.orEmpty().size})")
+                                Text("Ver las ${apps.orEmpty().size} apps")
                             }
                         }
                     }

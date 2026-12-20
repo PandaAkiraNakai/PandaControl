@@ -1,111 +1,120 @@
 package io.github.pandaakira.apppanda.ui.more
 
-import io.github.pandaakira.apppanda.ui.theme.LocalPandaShapes
-import io.github.pandaakira.apppanda.ui.theme.PandaIcons
-import io.github.pandaakira.apppanda.ui.theme.LocalPandaColors
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.pandaakira.apppanda.ui.components.IconBadge
 import io.github.pandaakira.apppanda.ui.components.ScreenHeader
+import io.github.pandaakira.apppanda.ui.components.SectionLabel
+import io.github.pandaakira.apppanda.ui.components.pandaSurface
+import io.github.pandaakira.apppanda.ui.theme.LocalPandaColors
+import io.github.pandaakira.apppanda.ui.theme.PandaIcons
 
-// ─── MoreScreen: grid de accesos a las pantallas extra ───────────────────────
+// ─── Pestaña Sistema: accesos a las herramientas de administración ───────────
 
-private data class ModuleEntry(
+private class ModuleEntry(
     val route: String,
     val label: String,
     val icon: ImageVector,
     val color: Color,
 )
 
+/**
+ * Las herramientas van agrupadas por para qué sirven (manejar el equipo, tus
+ * cosas y la propia app), no en una sola grilla de once botones iguales donde
+ * había que leerlos todos para encontrar uno. Ajustes es una baldosa más: ya
+ * no hay un engranaje suelto arriba.
+ */
 @Composable
 fun ModulesScreen(onNavigate: (String) -> Unit) {
-    val modules = listOf(
-        ModuleEntry("services", "Servicios", PandaIcons.tune, LocalPandaColors.current.cyan),
-        ModuleEntry("docker", "Docker", PandaIcons.inventory2, LocalPandaColors.current.cyan),
-        ModuleEntry("memorias", "Memorias", PandaIcons.psychology, LocalPandaColors.current.magenta),
-        ModuleEntry("pedidos", "Pedidos", PandaIcons.checklist, LocalPandaColors.current.yellow),
-        ModuleEntry("updates", "Actualizar", PandaIcons.systemUpdate, LocalPandaColors.current.green),
-        ModuleEntry("power", "Energía", PandaIcons.powerSettingsNew,
-            MaterialTheme.colorScheme.error),
-        ModuleEntry("files", "Archivos", PandaIcons.folder, LocalPandaColors.current.green),
-        ModuleEntry("network", "Red LAN", PandaIcons.wifi, LocalPandaColors.current.green),
-        ModuleEntry("vps", "VPS", PandaIcons.cloud, LocalPandaColors.current.yellow),
-        ModuleEntry("terminal", "Terminal", PandaIcons.dns, LocalPandaColors.current.cyan),
-        ModuleEntry("temas", "Temas", PandaIcons.palette, LocalPandaColors.current.magenta),
+    val c = LocalPandaColors.current
+    val groups = listOf(
+        "EL PC" to listOf(
+            ModuleEntry("power", "Energía", PandaIcons.powerSettingsNew, c.red),
+            ModuleEntry("updates", "Actualizar", PandaIcons.systemUpdate, c.green),
+            ModuleEntry("services", "Servicios", PandaIcons.tune, c.cyan),
+            ModuleEntry("docker", "Docker", PandaIcons.inventory2, c.cyan),
+            ModuleEntry("network", "Red local", PandaIcons.wifi, c.green),
+            ModuleEntry("terminal", "Terminal", PandaIcons.terminal, c.cyan),
+        ),
+        "TUS COSAS" to listOf(
+            ModuleEntry("files", "Archivos", PandaIcons.folder, c.yellow),
+            ModuleEntry("pedidos", "Pedidos", PandaIcons.checklist, c.yellow),
+            ModuleEntry("memorias", "Memorias", PandaIcons.psychology, c.magenta),
+            ModuleEntry("vps", "Servidores", PandaIcons.cloud, c.orange),
+        ),
+        "LA APP" to listOf(
+            ModuleEntry("temas", "Temas", PandaIcons.palette, c.magenta),
+            ModuleEntry("settings", "Ajustes", PandaIcons.settings, c.cyan),
+        ),
     )
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                ScreenHeader("SISTEMA", "administración de la máquina")
-            }
-            IconButton(onClick = { onNavigate("settings") }) {
-                Icon(
-                    PandaIcons.settings,
-                    contentDescription = "Ajustes",
-                    tint = LocalPandaColors.current.cyan,
-                )
-            }
+    // Con la letra del sistema agrandada, dos columnas parten los nombres
+    // ("Actualiza-r"): se pasa a una sola.
+    val columns = if (LocalDensity.current.fontScale > 1.15f) 1 else 2
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item {
+            ScreenHeader("Sistema", "Administra el PC y la app")
         }
-        Spacer(Modifier.height(8.dp))
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            gridItems(modules) { entry ->
-                ModuleCard(entry) { onNavigate(entry.route) }
+        groups.forEach { (title, entries) ->
+            item(key = title) { SectionLabel(title) }
+            entries.chunked(columns).forEach { row ->
+                item(key = row.first().route) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { e ->
+                            ModuleTile(e, Modifier.weight(1f)) { onNavigate(e.route) }
+                        }
+                        if (row.size < columns) Spacer(Modifier.weight(1f))
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ModuleCard(entry: ModuleEntry, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(110.dp)
-            .clip(RoundedCornerShape(LocalPandaShapes.current.corner))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(LocalPandaShapes.current.border, entry.color.copy(alpha = 0.5f), RoundedCornerShape(LocalPandaShapes.current.corner))
-            .clickable { onClick() }
-            .padding(16.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+private fun ModuleTile(entry: ModuleEntry, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier
+            .pandaSurface()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            entry.icon,
-            contentDescription = entry.label,
-            tint = entry.color,
-        )
+        IconBadge(entry.icon, entry.color)
+        Spacer(Modifier.width(12.dp))
         Text(
             entry.label,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

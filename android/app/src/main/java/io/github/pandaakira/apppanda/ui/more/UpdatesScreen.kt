@@ -1,5 +1,6 @@
 package io.github.pandaakira.apppanda.ui.more
 
+import androidx.compose.foundation.layout.Column
 import io.github.pandaakira.apppanda.ui.theme.LocalPandaColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -54,38 +55,41 @@ fun UpdatesScreen(app: PandaApp) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        item { ScreenHeader("UPDATES :: checkupdates") }
+        item { ScreenHeader("Actualizaciones", "Paquetes del sistema con versión nueva") }
         error?.let { item { ErrorCard(it) } }
         data?.let { d ->
             item {
                 PandaCard(
-                    title = "PENDING :: ${d.count}",
+                    title = when (d.count) {
+                        0 -> "AL DÍA"
+                        1 -> "1 PENDIENTE"
+                        else -> "${d.count} PENDIENTES"
+                    },
                     accent = if (d.count == 0) LocalPandaColors.current.green else LocalPandaColors.current.orange,
                 ) {
                     if (d.count == 0) {
-                        Text("Sistema al día.",
+                        Text("No hay actualizaciones pendientes.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = LocalPandaColors.current.green)
+                            color = MaterialTheme.colorScheme.onSurface)
                     } else {
-                        d.packages.forEach { pkg ->
-                            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                                Text(pkg.name,
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontFamily = FontFamily.Monospace),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f))
-                                Text("${pkg.from} → ${pkg.to}",
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontFamily = FontFamily.Monospace),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        Spacer(Modifier.height(8.dp))
                         androidx.compose.material3.Button(
                             onClick = { pendingApply = true },
                             enabled = !exec.busy,
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Aplicar ${d.count} updates") }
+                        ) { Text(if (d.count == 1) "Instalar la actualización" else "Instalar las ${d.count} actualizaciones") }
+                        Spacer(Modifier.height(8.dp))
+                        d.packages.forEach { pkg ->
+                            androidx.compose.material3.HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant)
+                            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                                Text(pkg.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface)
+                                Text("${pkg.from} → ${pkg.to}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                 }
             }
@@ -95,13 +99,13 @@ fun UpdatesScreen(app: PandaApp) {
 
     if (pendingApply) {
         io.github.pandaakira.apppanda.ui.components.ConfirmDialog(
-            title = pandaDeco("APPLY UPDATES"),
-            message = "Esto arranca pacman-update.service (oneshot) en el PC. " +
-                      "El job corre en background; vuelve a abrir esta pantalla " +
-                      "después para ver el resultado.",
-            confirmLabel = "aplicar",
+            title = "¿Instalar las actualizaciones?",
+            message = "El PC las instala en segundo plano (pacman-update.service). " +
+                      "Puede tardar varios minutos: vuelve a esta pantalla para ver " +
+                      "el resultado.",
+            confirmLabel = "Instalar",
             onConfirm = {
-                exec.run("apply updates") { it.applyUpdates() }
+                exec.run("Instalar actualizaciones") { it.applyUpdates() }
                 scope.launch {
                     kotlinx.coroutines.delay(2000); refresh++
                 }

@@ -77,6 +77,17 @@ class PandaRepository(
     private val _lastByteAt = MutableStateFlow<Long>(0)
     val lastByteAt: StateFlow<Long> = _lastByteAt.asStateFlow()
 
+    /** Últimas métricas en vivo del PC activo. Se guardan aquí (y no en la
+     *  pantalla) para que Inicio las muestre al instante al volver de otra
+     *  pestaña, en vez de quedar en blanco hasta el próximo tick. */
+    private val _lastMetrics = MutableStateFlow<SseEvent?>(null)
+    val lastMetrics: StateFlow<SseEvent?> = _lastMetrics.asStateFlow()
+
+    /** Actividad reciente del PC activo (arranques, servicios caídos,
+     *  sesiones…), la más nueva primero. Sobrevive al cambio de pestaña. */
+    private val _recentEvents = MutableStateFlow<List<SseEvent>>(emptyList())
+    val recentEvents: StateFlow<List<SseEvent>> = _recentEvents.asStateFlow()
+
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _lastError.asStateFlow()
 
@@ -209,8 +220,16 @@ class PandaRepository(
                         }
                         backoffMs = 1_000
                         if (isActiveProfile()) {
-                            _lastEventAt.value = System.currentTimeMillis()
+                            val now = System.currentTimeMillis()
+                            _lastEventAt.value = now
                             _lastError.value = null
+                            when {
+                                evt.type == "metric_tick" -> _lastMetrics.value = evt
+                                evt.type !in ENLACE_TIPOS && evt.type != "sudo_request" -> {
+                                    val stamped = if (evt.ts > 0) evt else evt.copy(ts = now / 1000)
+                                    _recentEvents.value = (listOf(stamped) + _recentEvents.value).take(30)
+                                }
+                            }
                         }
                         if (evt.type == "hello") learnWakeMac(p.id, api)
                         send(ProfileEvent(p, evt))
@@ -252,6 +271,8 @@ class PandaRepository(
                 _lastEventAt.value = 0
                 _lastByteAt.value = 0
                 _lastError.value = null
+                _lastMetrics.value = null
+                _recentEvents.value = emptyList()
             }
         }
     }

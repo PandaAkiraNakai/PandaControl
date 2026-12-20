@@ -35,6 +35,7 @@ import io.github.pandaakira.apppanda.ui.components.ErrorCard
 import io.github.pandaakira.apppanda.ui.components.pandaDeco
 import io.github.pandaakira.apppanda.ui.components.PandaCard
 import io.github.pandaakira.apppanda.ui.components.ScreenHeader
+import io.github.pandaakira.apppanda.ui.components.pandaSurface
 import kotlinx.coroutines.launch
 
 // ─── Displays (niri + KDE Plasma) ────────────────────────────────────────────
@@ -69,13 +70,15 @@ fun DisplaysScreen(app: PandaApp) {
         modifier = Modifier.fillMaxSize(),
     ) {
         val compositorLabel = when (data?.compositor) {
-            "kde" -> "plasma"
+            "kde" -> "Plasma"
             "niri" -> "niri"
-            "cosmic" -> "cosmic"
-            "hyprland" -> "hyprland"
-            else -> "?"
+            "cosmic" -> "COSMIC"
+            "hyprland" -> "Hyprland"
+            else -> "escritorio no reconocido"
         }
-        item { ScreenHeader("DISPLAYS :: $compositorLabel", "tap output = toggle on/off") }
+        item {
+            ScreenHeader("Pantallas", "Toca un monitor para encenderlo o apagarlo")
+        }
 
         item { CaffeineControl(api, exec) }
 
@@ -91,12 +94,13 @@ fun DisplaysScreen(app: PandaApp) {
                 val o = outs[i]
                 val accent = if (o.on) LocalPandaColors.current.green else MaterialTheme.colorScheme.onSurfaceVariant
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(LocalPandaShapes.current.corner))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .border(LocalPandaShapes.current.border, accent.copy(alpha = 0.5f),
-                            RoundedCornerShape(LocalPandaShapes.current.corner))
-                        .clickable(enabled = !exec.busy) {
-                            exec.run("${o.name} → ${if (o.on) "OFF" else "ON"}") {
+                    Modifier.fillMaxWidth()
+                        .pandaSurface(if (o.on) accent else null)
+                        .clickable(
+                            enabled = !exec.busy,
+                            onClickLabel = if (o.on) "Apagar" else "Encender",
+                        ) {
+                            exec.run("${if (o.on) "Apagar" else "Encender"} ${o.label.ifBlank { o.name }}") {
                                 it.setScreen(o.name, !o.on)
                             }
                             scope.launch {
@@ -108,33 +112,37 @@ fun DisplaysScreen(app: PandaApp) {
                         color = accent)
                     Text(o.label, style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface)
-                    Text(if (o.on) pandaDeco("ENCENDIDA") else pandaDeco("APAGADA"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = accent,
-                        modifier = Modifier.padding(top = 4.dp))
+                    io.github.pandaakira.apppanda.ui.components.StatusPill(
+                        if (o.on) "Encendida" else "Apagada", accent,
+                        modifier = Modifier.padding(top = 6.dp))
                 }
             }
         }
         item {
-            PandaCard(title = "DPMS :: global", accent = LocalPandaColors.current.yellow) {
+            PandaCard(title = "TODAS LAS PANTALLAS") {
+                Text(
+                    "Apaga la imagen de todos los monitores sin cerrar nada, o vuelve a encenderla.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(top = 8.dp)) {
-                    androidx.compose.material3.Button(
+                    androidx.compose.material3.OutlinedButton(
                         onClick = {
-                            exec.run("DPMS ON") { it.setDpms(true) }
+                            exec.run("Encender las pantallas") { it.setDpms(true) }
                             scope.launch { kotlinx.coroutines.delay(800); refresh++ }
                         },
                         enabled = !exec.busy,
                         modifier = Modifier.weight(1f),
-                    ) { Text("ON") }
-                    androidx.compose.material3.Button(
+                    ) { Text("Encender") }
+                    androidx.compose.material3.OutlinedButton(
                         onClick = {
-                            exec.run("DPMS OFF") { it.setDpms(false) }
+                            exec.run("Apagar las pantallas") { it.setDpms(false) }
                             scope.launch { kotlinx.coroutines.delay(800); refresh++ }
                         },
                         enabled = !exec.busy,
                         modifier = Modifier.weight(1f),
-                    ) { Text("OFF") }
+                    ) { Text("Apagar") }
                 }
             }
         }

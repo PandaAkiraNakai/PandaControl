@@ -310,7 +310,13 @@ data class VpsSummary(
 )
 
 @Serializable
-data class Game(val appid: String, val name: String)
+data class Game(
+    val appid: String,
+    val name: String,
+    /** `true` si es un juego que no es de Steam, agregado a mano a la
+     *  biblioteca. Su [appid] es el id largo con que Steam lo lanza. */
+    val shortcut: Boolean = false,
+)
 
 @Serializable
 data class GamesResponse(

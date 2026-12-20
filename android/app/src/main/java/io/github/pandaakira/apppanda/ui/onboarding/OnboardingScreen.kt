@@ -81,12 +81,13 @@ fun OnboardingScreen(app: PandaApp, onSaved: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            "// PANDA :: ENROLL",
+            "Conecta tu PC",
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.primary,
         )
         Text(
-            "Configura el backend del PC. host = IP Tailscale (o 127.0.0.1 si el PC es este dispositivo).",
+            "Escribe la dirección del PC donde corre el servicio de Panda Control. " +
+                "Normalmente es su IP de Tailscale.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -104,8 +105,9 @@ fun OnboardingScreen(app: PandaApp, onSaved: () -> Unit) {
         OutlinedTextField(
             value = host,
             onValueChange = { host = it },
-            label = { Text("Host") },
-            placeholder = { Text("100.64.0.5  (IP Tailscale)") },
+            label = { Text("Dirección del PC") },
+            placeholder = { Text("100.64.0.5") },
+            supportingText = { Text("La IP de Tailscale del PC, sin http://") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -121,8 +123,8 @@ fun OnboardingScreen(app: PandaApp, onSaved: () -> Unit) {
         OutlinedTextField(
             value = token,
             onValueChange = { token = it },
-            label = { Text("Bearer token (opcional con Tailscale)") },
-            placeholder = { Text("hex 64 chars — déjalo vacío si el PC usa Tailscale auth") },
+            label = { Text("Token de acceso") },
+            supportingText = { Text("El que está en la configuración del servicio del PC") },
             singleLine = true,
             visualTransformation = if (tokenVisible) VisualTransformation.None
                                    else PasswordVisualTransformation(),
@@ -149,10 +151,12 @@ fun OnboardingScreen(app: PandaApp, onSaved: () -> Unit) {
                     try {
                         val sys = withContext(Dispatchers.IO) { api.systemStatus() }
                         testOk = true
-                        testResult = "OK · ${sys.hostname} · ${sys.cpu.cores} cores · ${"%.0f".format(sys.ram.totalG)} GB RAM"
+                        testResult = "Conectado con ${sys.hostname} (${sys.cpu.cores} núcleos, " +
+                            "${"%.0f".format(sys.ram.totalG)} GB de RAM)."
                     } catch (e: Exception) {
                         testOk = false
-                        testResult = "fallo: ${e.message?.take(120) ?: e::class.simpleName}"
+                        val raw = e.message?.take(160) ?: e::class.simpleName.orEmpty()
+                        testResult = io.github.pandaakira.apppanda.ui.components.friendlyError(raw) ?: raw
                     } finally {
                         api.close()
                         busy = false

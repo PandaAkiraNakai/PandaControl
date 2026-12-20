@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -62,28 +63,28 @@ fun PowerScreen(app: PandaApp) {
     }
 
     val options = listOf(
-        PowerOption("off", "Apagar", LocalPandaColors.current.red,
-            "Esto va a apagar el PC. ¿Estás seguro?"),
-        PowerOption("reboot", "Reiniciar", LocalPandaColors.current.orange,
-            "Esto va a reiniciar el PC."),
-        PowerOption("suspend", "Suspender", LocalPandaColors.current.yellow,
-            "Suspender el PC (S3)."),
         PowerOption("lock", "Bloquear", LocalPandaColors.current.cyan,
-            "Bloquear la sesión gráfica."),
+            "La sesión queda abierta, con la pantalla bloqueada."),
+        PowerOption("suspend", "Suspender", LocalPandaColors.current.yellow,
+            "El PC queda en reposo. Podrás despertarlo con Encender si tiene Wake-on-LAN."),
+        PowerOption("reboot", "Reiniciar", LocalPandaColors.current.orange,
+            "Se cierran todos los programas. Lo que no esté guardado se pierde."),
+        PowerOption("off", "Apagar", LocalPandaColors.current.red,
+            "Se cierran todos los programas y el PC se apaga. Lo que no esté guardado se pierde."),
     )
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ScreenHeader("POWER :: actions", "confirmación 2-pasos requerida")
+        ScreenHeader("Energía", "Cada acción pide confirmación")
         WakeCard(app = app)
         UnlockCard(app = app)
         options.forEach { opt ->
             Button(
                 onClick = { pending = opt },
                 enabled = !exec.busy && api != null,
-                modifier = Modifier.fillMaxWidth().height(72.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = opt.color.copy(alpha = 0.2f),
                     contentColor = opt.color,
@@ -95,13 +96,14 @@ fun PowerScreen(app: PandaApp) {
 
         Spacer(Modifier.height(4.dp))
         PandaCard(
-            title = "INHIBIR SUSPENSIÓN",
+            title = "NO SUSPENDER",
             accent = if (inhibited) LocalPandaColors.current.green
-                     else LocalPandaColors.current.cyan,
+                     else MaterialTheme.colorScheme.primary,
+            highlight = inhibited,
         ) {
             Text(
-                if (inhibited) "Activo: el PC NO se suspenderá ni entrará en idle."
-                else "Evita que el PC se suspenda (útil mientras descarga algo).",
+                if (inhibited) "Activo: el PC no se suspenderá aunque quede sin uso."
+                else "Evita que el PC se suspenda solo, por ejemplo mientras descarga algo.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -109,7 +111,7 @@ fun PowerScreen(app: PandaApp) {
             Button(
                 onClick = {
                     val target = !inhibited
-                    exec.run(if (target) "Inhibir suspensión" else "Permitir suspensión") {
+                    exec.run(if (target) "Impedir la suspensión" else "Permitir la suspensión") {
                         it.setInhibit(target)
                     }
                     scope.launch { kotlinx.coroutines.delay(300); inhibitRefresh++ }
@@ -131,7 +133,7 @@ fun PowerScreen(app: PandaApp) {
 
     pending?.let { opt ->
         ConfirmDialog(
-            title = pandaDeco("${opt.label.uppercase()}"),
+            title = "¿${opt.label} el PC?",
             message = opt.confirmText,
             confirmLabel = opt.label,
             onConfirm = {

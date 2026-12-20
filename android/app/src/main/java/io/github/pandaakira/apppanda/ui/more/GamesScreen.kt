@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -35,6 +36,7 @@ import io.github.pandaakira.apppanda.ui.components.ErrorCard
 import io.github.pandaakira.apppanda.ui.components.pandaDeco
 import io.github.pandaakira.apppanda.ui.components.PandaCard
 import io.github.pandaakira.apppanda.ui.components.ScreenHeader
+import io.github.pandaakira.apppanda.ui.components.pandaSurface
 import kotlinx.coroutines.launch
 
 // ─── Juegos Steam ────────────────────────────────────────────────────────────
@@ -65,8 +67,9 @@ fun GamesScreen(app: PandaApp) {
     if (confirmClose) {
         io.github.pandaakira.apppanda.ui.components.ConfirmDialog(
             title = "¿Cerrar el juego?",
-            message = "Se enviará SIGTERM a «${running?.name ?: "el juego"}». Podrías perder progreso sin guardar.",
-            confirmLabel = "Cerrar",
+            message = "«${running?.name ?: "El juego"}» se cerrará de inmediato. " +
+                "Podrías perder el progreso que no hayas guardado.",
+            confirmLabel = "Cerrar juego",
             onConfirm = {
                 confirmClose = false
                 exec.run("Cerrar ${running?.name?.take(18) ?: "juego"}") { it.closeGame() }
@@ -78,12 +81,19 @@ fun GamesScreen(app: PandaApp) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
         ScreenHeader(
-            "STEAM :: library",
-            "Gamescope ${if (useGamescope) "ON" else "OFF"} · ${games?.size ?: "—"} juegos",
+            "Juegos",
+            games?.let { list ->
+                val externos = list.count { it.shortcut }
+                when {
+                    list.isEmpty() -> null
+                    externos == 0 -> "${list.size} juegos de Steam"
+                    else -> "${list.size - externos} de Steam · $externos externos"
+                }
+            } ?: "Toca uno para abrirlo en el PC",
         )
         Spacer(Modifier.height(8.dp))
         running?.let { r ->
-            PandaCard(title = "EN CURSO", accent = LocalPandaColors.current.green) {
+            PandaCard(title = "JUGANDO AHORA", accent = LocalPandaColors.current.green, highlight = true) {
                 Text(r.name, style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.height(8.dp))
@@ -100,19 +110,21 @@ fun GamesScreen(app: PandaApp) {
             Spacer(Modifier.height(8.dp))
         }
         when {
-            api == null -> EmptyState("Configura el backend en Ajustes.")
+            api == null -> EmptyState("Conecta un PC en Sistema, Ajustes para ver sus juegos.")
             error != null -> ErrorCard(error!!)
-            games == null -> EmptyState("Cargando…")
-            games!!.isEmpty() -> EmptyState("Sin juegos detectados en la biblioteca Steam.")
+            games == null -> io.github.pandaakira.apppanda.ui.components.LoadingCard()
+            games!!.isEmpty() -> EmptyState(
+                "No se encontraron juegos instalados en la biblioteca de Steam.",
+                icon = io.github.pandaakira.apppanda.ui.theme.PandaIcons.sportsEsports)
             else -> LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1f),
             ) {
-                gridItems(games!!) { g ->
+                gridItems(games!!, key = { it.appid }) { g ->
                     GameTile(g, enabled = !exec.busy) {
-                        exec.run("Steam → ${g.name.take(20)}") { it.launchGame(g.appid) }
+                        exec.run("Abrir ${g.name.take(24)}") { it.launchGame(g.appid) }
                     }
                 }
             }
@@ -130,24 +142,26 @@ private fun GameTile(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(110.dp)
-            .clip(RoundedCornerShape(LocalPandaShapes.current.corner))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(LocalPandaShapes.current.border, LocalPandaColors.current.magenta.copy(alpha = 0.5f), RoundedCornerShape(LocalPandaShapes.current.corner))
-            .clickable(enabled = enabled) { onClick() }
+            .heightIn(min = 96.dp)
+            .pandaSurface()
+            .clickable(enabled = enabled, onClickLabel = "Abrir juego") { onClick() }
             .padding(12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
-            pandaDeco("${g.appid}"),
-            style = MaterialTheme.typography.labelSmall,
-            color = LocalPandaColors.current.magenta,
-        )
-        Text(
             g.name,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 3,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(8.dp))
+        // De dónde viene: de la tienda de Steam o agregado a mano.
+        Text(
+            if (g.shortcut) "EXTERNO" else "STEAM",
+            style = MaterialTheme.typography.labelSmall,
+            color = if (g.shortcut) LocalPandaColors.current.orange
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

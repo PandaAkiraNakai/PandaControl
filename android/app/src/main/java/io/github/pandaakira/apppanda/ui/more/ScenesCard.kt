@@ -14,15 +14,14 @@ import androidx.compose.ui.unit.dp
 import io.github.pandaakira.apppanda.data.models.Scene
 import io.github.pandaakira.apppanda.ui.components.ActionExecutor
 import io.github.pandaakira.apppanda.ui.components.PandaCard
-import io.github.pandaakira.apppanda.ui.theme.LocalPandaColors
 
 // ─── Escenas (Pantallas y Rápido) ────────────────────────────────────────────
 
 /** Presets de monitores + audio de un toque. [onApplied] corre tras mandar uno. */
 @Composable
 internal fun ScenesCard(scenes: List<Scene>, exec: ActionExecutor, onApplied: () -> Unit) {
-    PandaCard(title = "ESCENAS", accent = LocalPandaColors.current.magenta) {
-        Text("aplica un preset de monitores",
+    PandaCard(title = "ESCENAS") {
+        Text("Cambia los monitores y el audio de un toque.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))

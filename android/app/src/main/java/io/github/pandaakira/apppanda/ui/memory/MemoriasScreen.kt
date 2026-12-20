@@ -96,9 +96,9 @@ fun MemoriasScreen(app: PandaApp) {
     ) {
         item {
             ScreenHeader(
-                "MEMORIAS",
-                data?.let { "${filtradas.size}/${it.total} · solo lectura" }
-                    ?: "cargando…",
+                "Memorias",
+                data?.let { "${filtradas.size} de ${it.total} · solo lectura" }
+                    ?: "Lo que Claude recuerda de tus equipos",
             )
         }
 
