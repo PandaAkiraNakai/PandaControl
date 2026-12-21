@@ -153,6 +153,13 @@ func (q *req) dispatchGet() {
 		body = api.SessionState()
 	case path == "/api/v1/net/wol":
 		body = api.WolInfo()
+	case path == "/api/v1/stream":
+		if api.StreamEstado == nil {
+			q.errResp(404, "not found")
+			q.audit(path, 404)
+			return
+		}
+		body = api.StreamEstado(cfg)
 	case path == "/api/v1/screens":
 		body = q.screens()
 	case path == "/api/v1/media/players":
@@ -236,6 +243,7 @@ var confirmRequiredPrefixes = []string{
 	"/api/v1/files/delete",
 	"/api/v1/games/close",
 	"/api/v1/docker/",
+	"/api/v1/stream/",
 }
 
 func (q *req) dispatchPost() {
@@ -295,6 +303,12 @@ func (q *req) dispatchPost() {
 	}
 
 	switch {
+	case path == "/api/v1/stream/preparar":
+		if api.StreamPreparar == nil {
+			bad(404, "not found")
+			return
+		}
+		body = api.StreamPreparar(cfg)
 	case strings.HasPrefix(path, "/api/v1/power/"):
 		action := path[len("/api/v1/power/"):]
 		body = pyjson.New("action", action, "result", api.ExecutePower(action))

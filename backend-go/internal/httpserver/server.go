@@ -34,7 +34,7 @@ import (
 )
 
 // Version es la versión que reportan /health y /version.
-const Version = "0.3.0"
+const Version = "0.4.0"
 
 // MaxJSONBodyBytes es el techo para cuerpos JSON (todo salvo la subida de
 // archivos, que tiene su propio límite configurable).
@@ -186,6 +186,8 @@ type API struct {
 	WolInfo               func() *pyjson.Obj
 	ExecutePower          func(action string) string
 	SessionState          func() *pyjson.Obj
+	StreamEstado          func(cfg *config.Map) *pyjson.Obj
+	StreamPreparar        func(cfg *config.Map) *pyjson.Obj
 	ExecuteKill           func(pid string) string
 	ExecuteSvc            func(unit, action string, cfg *config.Map) string
 	ExecuteApp            func(name string, cfg *config.Map) string

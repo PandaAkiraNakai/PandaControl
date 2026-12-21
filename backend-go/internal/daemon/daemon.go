@@ -21,6 +21,7 @@ import (
 	"apppanda/internal/py"
 	"apppanda/internal/pyjson"
 	"apppanda/internal/screens"
+	"apppanda/internal/stream"
 	"apppanda/internal/sudobroker"
 	"apppanda/internal/system"
 )
@@ -345,6 +346,8 @@ func NewAPI(ctx *httpserver.Context) *httpserver.API {
 		WolInfo:               screens.WolInfo,
 		ExecutePower:          system.ExecutePower,
 		SessionState:          system.SessionState,
+		StreamEstado:          stream.Estado,
+		StreamPreparar:        stream.Preparar,
 		ExecuteKill:           system.ExecuteKill,
 		ExecuteSvc:            system.ExecuteSvc,
 		ExecuteApp:            system.ExecuteApp,
@@ -368,6 +371,7 @@ func Main() error {
 	// Modo enlace: agente liviano (laptop) que solo atiende el Enlace y la
 	// música; sin SQLite de métricas, calendario, caffeine ni monitor.
 	liviano := cfg.Sub("modo").Bool("enlace", false)
+	stream.SessionState, stream.ExecuteUnlock = system.SessionState, system.ExecuteUnlock
 	m := metrics.New()
 	hist := cfg.Sub("history")
 	var history *metrics.History
