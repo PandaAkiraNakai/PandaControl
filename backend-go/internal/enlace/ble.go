@@ -103,10 +103,12 @@ func (e *Enlace) vigiaBLE() {
 			time.Sleep(time.Minute)
 			continue
 		}
+		// Tras suspender, el adaptador se reinicia y puede tardar en volver:
+		// reintentar pronto para no dejar al PC sin baliza (y bloqueándose).
 		if err := e.escanearBLE(); err != nil {
-			logf("ble: %v (reintento en 1 min)", err)
+			logf("ble: %v (reintento en 10 s)", err)
 		}
-		time.Sleep(time.Minute)
+		time.Sleep(10 * time.Second)
 	}
 }
 
@@ -127,8 +129,14 @@ func (e *Enlace) escanearBLE() error {
 		"Transport":     dbus.MakeVariant("le"),
 		"DuplicateData": dbus.MakeVariant(true),
 	}
-	if c := ad.Call("org.bluez.Adapter1.SetDiscoveryFilter", 0, filtro); c.Err != nil {
-		return c.Err
+	// BlueZ olvida el filtro cuando el adaptador se apaga (suspensión,
+	// reinicio USB, rfkill): sin él, el escaneo sigue "activo" pero no
+	// entrega la baliza. Por eso se vuelve a poner antes de cada escaneo.
+	ponerFiltro := func() error {
+		return ad.Call("org.bluez.Adapter1.SetDiscoveryFilter", 0, filtro).Err
+	}
+	if err := ponerFiltro(); err != nil {
+		return err
 	}
 	if err := conn.AddMatchSignal(dbus.WithMatchSender("org.bluez")); err != nil {
 		return err
@@ -172,7 +180,10 @@ func (e *Enlace) escanearBLE() error {
 			e.anotarBLE(x)
 		}
 	}
-	escanear := func() {
+	escanear := func() error {
+		if err := ponerFiltro(); err != nil {
+			return err
+		}
 		var objs map[dbus.ObjectPath]map[string]map[string]dbus.Variant
 		if conn.Object("org.bluez", "/").Call("org.freedesktop.DBus.ObjectManager.GetManagedObjects", 0).Store(&objs) == nil {
 			for p, ifs := range objs {
@@ -183,14 +194,17 @@ func (e *Enlace) escanearBLE() error {
 				}
 			}
 		}
-		_ = ad.Call("org.bluez.Adapter1.StartDiscovery", 0).Err
+		if err := ad.Call("org.bluez.Adapter1.StartDiscovery", 0).Err; err != nil &&
+			!strings.Contains(err.Error(), "InProgress") {
+			return err
+		}
 		esc, _, _ := e.bleTiempos()
 		fin := time.After(esc)
 		for {
 			select {
 			case s, ok := <-señales:
 				if !ok {
-					return
+					return dbusCerrado{}
 				}
 				switch s.Name {
 				case "org.freedesktop.DBus.ObjectManager.InterfacesAdded":
@@ -211,12 +225,16 @@ func (e *Enlace) escanearBLE() error {
 				}
 			case <-fin:
 				_ = ad.Call("org.bluez.Adapter1.StopDiscovery", 0).Err
-				return
+				return nil
 			}
 		}
 	}
 	for e.ClaveBLE() != nil && e.sub().Bool("ble", true) {
-		escanear()
+		if err := escanear(); err != nil {
+			// Adaptador apagado o reiniciándose: vigiaBLE reconecta y lo
+			// vuelve a buscar.
+			return err
+		}
 		// Vacía lo que llegó durante la pausa sin bloquear el canal.
 		_, pausa, _ := e.bleTiempos()
 		limite := time.After(pausa)
