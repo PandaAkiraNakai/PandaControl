@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -225,18 +226,24 @@ func (m *Metrics) Disk() []*pyjson.Obj {
 
 // DiskMaxPct devuelve el montaje más lleno y su %.
 func (m *Metrics) DiskMaxPct() (string, float64) {
-	rows := m.Disk()
-	if len(rows) == 0 {
-		return "", 0.0
-	}
-	worst := rows[0]
-	for _, r := range rows[1:] {
-		if f(r, "pct") > f(worst, "pct") {
-			worst = r
+	return MaxPct(m.Disk(), nil)
+}
+
+// MaxPct devuelve el montaje más lleno de rows y su %, sin contar los de
+// ignore (por ejemplo, un disco de películas que está lleno a propósito).
+func MaxPct(rows []*pyjson.Obj, ignore []string) (string, float64) {
+	worstMount, worstPct := "", 0.0
+	for _, r := range rows {
+		v, _ := r.Get("mount")
+		mount, _ := v.(string)
+		if slices.Contains(ignore, mount) {
+			continue
+		}
+		if worstMount == "" || f(r, "pct") > worstPct {
+			worstMount, worstPct = mount, f(r, "pct")
 		}
 	}
-	mount, _ := worst.Get("mount")
-	return mount.(string), f(worst, "pct")
+	return worstMount, worstPct
 }
 
 func f(o *pyjson.Obj, k string) float64 {

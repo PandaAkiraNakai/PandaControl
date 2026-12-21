@@ -112,3 +112,32 @@ func TestCalendarCRUDYRecordatorios(t *testing.T) {
 		t.Fatal("delete repetido")
 	}
 }
+
+func TestAlertsUmbralJugando(t *testing.T) {
+	cfg := config.NewMap()
+	config.ApplyDefaults(cfg)
+	cfg.Sub("alerts").Sub("gpu_temp_c").SetDefault("hi_juego", 95.0)
+	a := NewAlerts(cfg)
+	if a.EvaluateInGame("gpu_temp_c", 90, true) {
+		t.Fatal("jugando, 90 está bajo hi_juego")
+	}
+	if !a.EvaluateInGame("gpu_temp_c", 96, true) {
+		t.Fatal("jugando, 96 cruza hi_juego")
+	}
+	if !a.EvaluateInGame("cpu_temp_c", 90, true) {
+		t.Fatal("sin hi_juego vale hi")
+	}
+}
+
+func TestMaxPctIgnoraMontajes(t *testing.T) {
+	rows := []*pyjson.Obj{
+		pyjson.New("mount", "/", "pct", 49.0),
+		pyjson.New("mount", "/peliculas", "pct", 94.0),
+	}
+	if m, p := MaxPct(rows, nil); m != "/peliculas" || p != 94 {
+		t.Fatal(m, p)
+	}
+	if m, p := MaxPct(rows, []string{"/peliculas"}); m != "/" || p != 49 {
+		t.Fatal(m, p)
+	}
+}

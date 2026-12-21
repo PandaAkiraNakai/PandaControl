@@ -303,3 +303,13 @@ max_output_kb = 64
 # [desbloqueo]
 # sesion = "plasma"    # archivo en /usr/share/{wayland-sessions,xsessions}
 # tipo = "wayland"     # "wayland" o "x11"
+
+# ─── Alertas (opcional) ──────────────────────────────────────────────────
+# ignore_mounts: discos que están llenos a propósito y no deben avisar.
+# hi_juego: umbral mientras hay un juego de Steam abierto (101 = silenciar).
+# [alerts.disk_pct]
+# ignore_mounts = ["/run/media/usuario/Peliculas"]
+# [alerts.gpu_pct]
+# hi_juego = 101
+# [alerts.gpu_temp_c]
+# hi_juego = 95

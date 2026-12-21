@@ -44,12 +44,22 @@ func (a *Alerts) Snooze(key string, seconds int) {
 
 // Evaluate devuelve true si la alerta key debe dispararse con value.
 func (a *Alerts) Evaluate(key string, value float64) bool {
+	return a.EvaluateInGame(key, value, false)
+}
+
+// EvaluateInGame es Evaluate con un juego abierto o no: mientras se juega, el
+// umbral es [alerts.<key>] hi_juego si está definido (una GPU al 99 % es lo
+// normal; un valor inalcanzable como 101 silencia la alerta).
+func (a *Alerts) EvaluateInGame(key string, value float64, inGame bool) bool {
 	st, ok := a.state[key]
 	if !ok {
 		return false
 	}
 	th := a.cfg.Sub("alerts").Sub(key)
 	hi := th.Float("hi", 0)
+	if inGame {
+		hi = th.Float("hi_juego", hi)
+	}
 	lo := th.Float("lo", 0)
 	cooldown := th.Float("cooldown_s", 600)
 	now := a.now()

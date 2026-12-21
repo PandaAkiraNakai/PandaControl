@@ -104,7 +104,8 @@ func monitorTick(ctx *httpserver.Context, failed *map[string]bool, failedSeen *b
 	m := ctx.Metrics
 	cpu := m.CPUPct()
 	mem := m.Memory()
-	diskMount, diskPct := m.DiskMaxPct()
+	disks := m.Disk()
+	diskMount, diskPct := metrics.MaxPct(disks, nil)
 	cpuTemp := m.CPUTempMax()
 	gpuTemp := m.GPUMaxTemp()
 	gpuPct := m.GPUMaxPct()
@@ -136,9 +137,17 @@ func monitorTick(ctx *httpserver.Context, failed *map[string]bool, failedSeen *b
 			{"cpu_temp_c", cpuTemp}, {"gpu_temp_c", gpuTemp}, {"gpu_pct", gpuPct},
 			{"load1_per_core", loadPerCore},
 		}
+		// La alerta de disco puede saltarse montajes; las métricas no.
+		alertMount := diskMount
+		if ignore := ctx.Cfg.Sub("alerts").Sub("disk_pct").Strings("ignore_mounts", nil); len(ignore) > 0 {
+			var pct float64
+			alertMount, pct = metrics.MaxPct(disks, ignore)
+			checks[2].val = pct
+		}
+		inGame := screens.SteamRunning(ctx.Cfg) != nil
 		for _, c := range checks {
-			if ctx.Alerts.Evaluate(c.key, c.val) {
-				title, valStr := AlertLabel(c.key, c.val, diskMount)
+			if ctx.Alerts.EvaluateInGame(c.key, c.val, inGame) {
+				title, valStr := AlertLabel(c.key, c.val, alertMount)
 				ctx.Broker.Publish("alert", pyjson.New(
 					"key", c.key, "value", c.val,
 					"title", title, "value_str", valStr,
