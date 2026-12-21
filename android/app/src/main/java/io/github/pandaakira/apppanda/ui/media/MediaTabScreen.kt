@@ -29,6 +29,13 @@ fun MediaTabScreen(app: PandaApp, onNavigate: (String) -> Unit) {
         item { ScreenHeader("Control", "Maneja lo que pasa en la pantalla del PC") }
         item {
             NavRow(
+                PandaIcons.desktopWindows, "Transmitir",
+                "Ve y controla el escritorio del PC en el celular con Moonlight",
+                tint = c.cyan,
+            ) { onNavigate("stream") }
+        }
+        item {
+            NavRow(
                 PandaIcons.playCircle, "Reproductor",
                 "Pausa, adelanta y cambia el volumen o la salida de audio",
                 tint = c.magenta,

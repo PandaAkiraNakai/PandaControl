@@ -200,6 +200,9 @@ fun AppNav(app: PandaApp, theme: PandaTheme) {
             composable("displays") { DisplaysScreen(app = app) }
             composable("apps") { AppsScreen(app = app) }
             composable("games") { GamesScreen(app = app) }
+            composable("stream") {
+                io.github.pandaakira.apppanda.ui.stream.StreamScreen(app = app)
+            }
 
             composable("services") { ServicesListScreen(app = app) }
             composable("docker") { DockerScreen(app = app) }

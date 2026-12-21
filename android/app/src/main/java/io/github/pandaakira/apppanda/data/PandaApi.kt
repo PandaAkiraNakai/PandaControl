@@ -1,6 +1,7 @@
 package io.github.pandaakira.apppanda.data
 
 import io.github.pandaakira.apppanda.data.models.ActionResult
+import io.github.pandaakira.apppanda.data.models.StreamEstado
 import io.github.pandaakira.apppanda.data.models.AppsResponse
 import io.github.pandaakira.apppanda.data.models.AudioResponse
 import io.github.pandaakira.apppanda.data.models.ClipboardResponse
@@ -199,6 +200,19 @@ class PandaApi(
 
     suspend fun sessionState(): SessionStateResponse =
         client.get(url("/api/v1/session")).body()
+
+    suspend fun streamEstado(): StreamEstado =
+        client.get(url("/api/v1/stream")).body()
+
+    /** Desbloquea la sesión y levanta Sunshine si hace falta (puede tardar ~1 min). */
+    suspend fun streamPreparar(): StreamEstado =
+        client.post(url("/api/v1/stream/preparar")) {
+            header("X-Confirm", "true")
+            timeout {
+                requestTimeoutMillis = 100_000
+                socketTimeoutMillis = 100_000
+            }
+        }.body()
 
     suspend fun screens(): ScreensResponse =
         client.get(url("/api/v1/screens")).body()

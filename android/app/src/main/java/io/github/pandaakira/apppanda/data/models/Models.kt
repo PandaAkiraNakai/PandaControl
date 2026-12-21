@@ -694,3 +694,26 @@ data class CalEventReq(
     val color: String = "",
     @SerialName("recordatorio_min") val recordatorioMin: Int? = null,
 )
+
+// ─── Transmitir (Sunshine + Moonlight) ───────────────────────────────────────
+
+/** Una app que ofrece Sunshine; [id] es el mismo que Sunshine le da. */
+@Serializable
+data class StreamApp(
+    val nombre: String = "",
+    val id: String = "",
+)
+
+/** GET /api/v1/stream y POST /api/v1/stream/preparar (este trae result y pasos). */
+@Serializable
+data class StreamEstado(
+    val instalado: Boolean = false,
+    val activo: Boolean = false,
+    val uniqueid: String = "",
+    val host: String = "",
+    val sesion: String? = null,
+    val apps: List<StreamApp> = emptyList(),
+    val result: String? = null,
+    val pasos: List<String> = emptyList(),
+    val error: String? = null,
+)
