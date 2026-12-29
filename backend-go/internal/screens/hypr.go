@@ -1,6 +1,7 @@
 package screens
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -134,7 +135,7 @@ func parseHyprOutputs(data any) []*pyjson.Obj {
 	sort.SliceStable(monitors, func(i, j int) bool { return strOr(monitors[i], "name") < strOr(monitors[j], "name") })
 	for _, info := range monitors {
 		nameV, _ := info.Get("name")
-		if !py.Truthy(nameV) {
+		if !py.Truthy(nameV) || strings.HasPrefix(strOr(info, "model"), "Fantasma") {
 			continue
 		}
 		name := py.Str(nameV)
@@ -142,14 +143,15 @@ func parseHyprOutputs(data any) []*pyjson.Obj {
 		if label == "" {
 			label = name
 		}
-		on := !py.Truthy(info.GetOr("disabled", false))
+		enabled := !py.Truthy(info.GetOr("disabled", false))
+		on := enabled && py.Truthy(info.GetOr("dpmsStatus", true))
 		item := pyjson.New("name", nameV, "label", label, "on", on)
 		// Geometría lógica (tamaño del modo / escala), para llevar el cursor
 		// al centro de un monitor en escenas y foco, igual que en KDE/COSMIC.
 		scale := floatOr1(info.GetOr("scale", nil))
 		w := intOrZero(info.GetOr("width", nil))
 		h := intOrZero(info.GetOr("height", nil))
-		if on && w != 0 {
+		if enabled && w != 0 {
 			item.Set("x", intOf(info.GetOr("x", 0)))
 			item.Set("y", intOf(info.GetOr("y", 0)))
 			item.Set("width", int(float64(w)/scale))
@@ -168,19 +170,81 @@ func intOrZero(v any) int {
 	return intOf(v)
 }
 
-// Geometría guardada antes de apagar un output, para reponerla al
-// reencenderlo (si no, Hyprland lo reposiciona solo y se pierde el layout).
-// Vive en memoria: un reinicio del backend entre apagado y encendido cae al
-// reposicionado automático.
+var hyprMu sync.Mutex
+
 type hyprGeo struct {
 	mode, position string
 	scale          any
 }
 
-var (
-	hyprMu    sync.Mutex
-	hyprSaved = map[string]hyprGeo{}
-)
+func hyprRulesPath() string {
+	return filepath.Join(core.RuntimeDir(), "apppanda", "hyprland-geometria.json")
+}
+
+func hyprSavedRules() map[string]string {
+	rules := map[string]string{}
+	if data, err := os.ReadFile(hyprRulesPath()); err == nil {
+		_ = json.Unmarshal(data, &rules)
+	}
+	return rules
+}
+
+func hyprRemember(name, lua string) {
+	hyprMu.Lock()
+	defer hyprMu.Unlock()
+	rules := hyprSavedRules()
+	rules[name] = lua
+	data, err := json.Marshal(rules)
+	if err == nil {
+		err = os.MkdirAll(filepath.Dir(hyprRulesPath()), 0o700)
+	}
+	if err == nil {
+		err = os.WriteFile(hyprRulesPath(), data, 0o600)
+	}
+	if err != nil {
+		stderrf("hypr: could not save geometry of %s: %v", name, err)
+	}
+}
+
+func hyprRecall(name string) string {
+	hyprMu.Lock()
+	defer hyprMu.Unlock()
+	if lua, ok := hyprSavedRules()[name]; ok {
+		return lua
+	}
+	return hyprMonitorLua(name, hyprGeo{mode: "preferred", position: "auto", scale: 1})
+}
+
+func hyprEnabled(name string) bool {
+	rc, stdout, _ := hyprRun([]string{"-j", "monitors", "all"}, 5*time.Second)
+	if rc != 0 {
+		return false
+	}
+	data, jerr := decodeJSON(stdout)
+	if jerr != "" {
+		return false
+	}
+	for _, m := range asObjs(data) {
+		if v, _ := m.Get("name"); v == name {
+			return !py.Truthy(m.GetOr("disabled", false))
+		}
+	}
+	return false
+}
+
+func hyprWaitEnabled(name string) bool {
+	for range 10 {
+		if hyprEnabled(name) {
+			return true
+		}
+		sleep(0.3)
+	}
+	return false
+}
+
+func hyprWake(name string) string {
+	return hyprDispatch(fmt.Sprintf(`hl.dsp.dpms({ action = "on", monitor = %s })`, luaStr(name)))
+}
 
 // hyprGeometry devuelve modo/posición/escala actuales de name en la sintaxis
 // de hl.monitor, o false si no se puede leer.
@@ -245,37 +309,31 @@ func hyprSetOutput(name string, on bool) string {
 			return unicaPantallaMsg
 		}
 		if geo, ok := hyprGeometry(name); ok {
-			hyprMu.Lock()
-			hyprSaved[name] = geo
-			hyprMu.Unlock()
+			hyprRemember(name, hyprMonitorLua(name, geo))
 		}
 		lua = fmt.Sprintf(`hl.monitor({ output = "%s", disabled = true })`, name)
+	} else if hyprEnabled(name) {
+		return hyprWake(name)
 	} else {
-		// Al reencender se restaura la geometría guardada, así el monitor
-		// vuelve a su sitio. disabled=false va en la misma llamada: fijar solo
-		// mode/pos/scale NO reactiva un output apagado.
-		hyprMu.Lock()
-		saved, ok := hyprSaved[name]
-		delete(hyprSaved, name)
-		hyprMu.Unlock()
-		if ok {
-			lua = hyprMonitorLua(name, saved)
-		} else {
-			lua = fmt.Sprintf(`hl.monitor({ output = "%s", disabled = false })`, name)
-		}
+		lua = hyprRecall(name)
 	}
 	rc, _, stderr := hyprEval(lua)
-	if rc == 0 {
-		if on {
-			// Con la geometría ya aplicada, la regla persistida la fija tal cual.
-			if geo, ok := hyprGeometry(name); ok {
-				lua = hyprMonitorLua(name, geo)
-			}
-		}
-		hyprPersistRule(name, lua)
-		return "ok"
+	if rc != 0 {
+		return py.Trunc(orExit(stderr, "", rc), 300)
 	}
-	return py.Trunc(orExit(stderr, "", rc), 300)
+	if on {
+		if !hyprWaitEnabled(name) {
+			return "Hyprland aceptó la orden pero " + name + " sigue apagada"
+		}
+		if geo, ok := hyprGeometry(name); ok {
+			lua = hyprMonitorLua(name, geo)
+		}
+	}
+	hyprPersistRule(name, lua)
+	if on {
+		return hyprWake(name)
+	}
+	return "ok"
 }
 
 func hyprOverridesPath() string {
