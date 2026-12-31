@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.pandaakira.apppanda.PandaApp
+import io.github.pandaakira.apppanda.data.models.ConsolaEstado
 import io.github.pandaakira.apppanda.data.models.Game
 import io.github.pandaakira.apppanda.data.models.NiriOutput
 import io.github.pandaakira.apppanda.data.models.RunningGame
@@ -91,13 +92,30 @@ fun GamesScreen(app: PandaApp) {
         onResult = { running = it }, onError = {},
     ) { runCatching { it.runningGame().running }.getOrNull() }
 
-    var consola by remember(api) { mutableStateOf(false) }
+    var consola by remember(api) { mutableStateOf(ConsolaEstado()) }
+    var consolaRefresh by remember { mutableIntStateOf(0) }
+    var confirmExit by remember { mutableStateOf(false) }
     var monitors by remember(api) { mutableStateOf<List<NiriOutput>?>(null) }
 
     PollingEffect(
-        api = api, intervalMs = 60_000,
+        api = api, key = consolaRefresh, intervalMs = 5_000,
         onResult = { consola = it }, onError = {},
-    ) { runCatching { it.consolaEstado().available }.getOrDefault(false) }
+    ) { runCatching { it.consolaEstado() }.getOrDefault(ConsolaEstado()) }
+
+    if (confirmExit) {
+        ConfirmDialog(
+            title = "¿Volver al escritorio?",
+            message = "Se cierra el modo consola. Si hay un juego abierto, se cerrará " +
+                "y podrías perder el progreso sin guardar.",
+            confirmLabel = "Volver",
+            onConfirm = {
+                confirmExit = false
+                exec.run("Volver al escritorio") { it.consolaActivar("salir") }
+                scope.launch { delay(6000); consolaRefresh++ }
+            },
+            onDismiss = { confirmExit = false },
+        )
+    }
 
     monitors?.let { outputs ->
         MonitorPickerDialog(
@@ -105,6 +123,7 @@ fun GamesScreen(app: PandaApp) {
             onPick = { o ->
                 monitors = null
                 exec.run("Modo consola en ${o.label.ifBlank { o.name }}") { it.consolaActivar(o.name) }
+                scope.launch { delay(8000); consolaRefresh++ }
             },
             onDismiss = { monitors = null },
         )
@@ -144,7 +163,14 @@ fun GamesScreen(app: PandaApp) {
             } ?: "Toca uno para abrirlo en el PC",
         )
         Spacer(Modifier.height(8.dp))
-        if (consola && running == null) {
+        if (consola.active) {
+            Button(
+                onClick = { confirmExit = true },
+                enabled = !exec.busy,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Volver a modo escritorio") }
+            Spacer(Modifier.height(12.dp))
+        } else if (consola.available && running == null) {
             Button(
                 onClick = {
                     val current = api ?: return@Button
@@ -216,7 +242,8 @@ private fun MonitorPickerDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     if (outputs.isEmpty()) "No se pudo leer la lista de monitores del PC."
-                    else "Se cierra el escritorio con todo lo que tengas abierto.",
+                    else "Se cierra el escritorio con todo lo que tengas abierto. " +
+                        "El audio pasa a la TV o a los parlantes según lo que elijas.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -259,7 +259,7 @@ data class ClipboardResponse(
 data class NiriOutput(val name: String, val label: String, val on: Boolean)
 
 @Serializable
-data class ConsolaEstado(val available: Boolean = false)
+data class ConsolaEstado(val available: Boolean = false, val active: Boolean = false)
 
 @Serializable
 data class ScreensResponse(
