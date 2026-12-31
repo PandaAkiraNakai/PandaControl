@@ -1,5 +1,6 @@
 package io.github.pandaakira.apppanda.data
 
+import io.github.pandaakira.apppanda.data.models.ConsolaEstado
 import io.github.pandaakira.apppanda.data.models.ActionResult
 import io.github.pandaakira.apppanda.data.models.StreamEstado
 import io.github.pandaakira.apppanda.data.models.AppsResponse
@@ -213,6 +214,9 @@ class PandaApi(
                 socketTimeoutMillis = 100_000
             }
         }.body()
+
+    suspend fun consolaEstado(): ConsolaEstado =
+        client.get(url("/api/v1/consola")).body()
 
     suspend fun screens(): ScreensResponse =
         client.get(url("/api/v1/screens")).body()
@@ -462,6 +466,9 @@ class PandaApi(
 
     suspend fun applyScene(name: String) =
         action("/api/v1/scenes/$name/apply")
+
+    suspend fun consolaActivar(output: String) =
+        action("/api/v1/consola/$output", confirm = true)
 
     suspend fun closeGame() =
         action("/api/v1/games/close", confirm = true)

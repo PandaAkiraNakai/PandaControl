@@ -335,6 +335,8 @@ func NewAPI(ctx *httpserver.Context) *httpserver.API {
 		DockerAction:          system.DockerAction,
 		SteamRunning:          screens.SteamRunning,
 		SteamClose:            screens.SteamClose,
+		ConsolaEstado:         screens.ConsolaEstado,
+		ConsolaActivar:        screens.ConsolaActivar,
 		PowerInhibit:          power.Inhibit,
 		PowerInhibitState:     power.InhibitState,
 		CaffeineSet:           power.CaffeineSet,

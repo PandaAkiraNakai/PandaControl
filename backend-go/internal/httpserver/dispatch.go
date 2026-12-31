@@ -137,6 +137,13 @@ func (q *req) dispatchGet() {
 		body = api.ClipboardGet()
 	case path == "/api/v1/scenes":
 		body = pyjson.New("scenes", api.ScenesList(cfg))
+	case path == "/api/v1/consola":
+		if api.ConsolaEstado == nil {
+			q.errResp(404, "not found")
+			q.audit(path, 404)
+			return
+		}
+		body = api.ConsolaEstado()
 	case path == "/api/v1/games/running":
 		body = pyjson.New("running", api.SteamRunning(cfg))
 	case strings.HasPrefix(path, "/api/v1/games/") && strings.HasSuffix(path, "/cover"):
@@ -242,6 +249,7 @@ var confirmRequiredPrefixes = []string{
 	"/api/v1/updates/apply",
 	"/api/v1/files/delete",
 	"/api/v1/games/close",
+	"/api/v1/consola/",
 	"/api/v1/docker/",
 	"/api/v1/stream/",
 }
@@ -422,6 +430,13 @@ func (q *req) dispatchPost() {
 	case strings.HasPrefix(path, "/api/v1/scenes/") && strings.HasSuffix(path, "/apply"):
 		name := py.Mid(path, "/api/v1/scenes/", "/apply")
 		body = pyjson.New("scene", name, "result", api.SceneApply(cfg, name))
+	case strings.HasPrefix(path, "/api/v1/consola/"):
+		if api.ConsolaActivar == nil {
+			bad(404, "not found")
+			return
+		}
+		output := path[len("/api/v1/consola/"):]
+		body = pyjson.New("output", output, "result", api.ConsolaActivar(cfg, output))
 	case path == "/api/v1/games/close":
 		body = pyjson.New("result", api.SteamClose(cfg))
 	case strings.HasPrefix(path, "/api/v1/inhibit/"):

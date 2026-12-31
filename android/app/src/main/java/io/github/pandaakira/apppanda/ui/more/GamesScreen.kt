@@ -19,11 +19,14 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.pandaakira.apppanda.PandaApp
 import io.github.pandaakira.apppanda.data.models.Game
+import io.github.pandaakira.apppanda.data.models.NiriOutput
 import io.github.pandaakira.apppanda.data.models.RunningGame
 import io.github.pandaakira.apppanda.ui.components.ActionResultBanner
 import io.github.pandaakira.apppanda.ui.components.ConfirmDialog
@@ -87,6 +91,25 @@ fun GamesScreen(app: PandaApp) {
         onResult = { running = it }, onError = {},
     ) { runCatching { it.runningGame().running }.getOrNull() }
 
+    var consola by remember(api) { mutableStateOf(false) }
+    var monitors by remember(api) { mutableStateOf<List<NiriOutput>?>(null) }
+
+    PollingEffect(
+        api = api, intervalMs = 60_000,
+        onResult = { consola = it }, onError = {},
+    ) { runCatching { it.consolaEstado().available }.getOrDefault(false) }
+
+    monitors?.let { outputs ->
+        MonitorPickerDialog(
+            outputs = outputs,
+            onPick = { o ->
+                monitors = null
+                exec.run("Modo consola en ${o.label.ifBlank { o.name }}") { it.consolaActivar(o.name) }
+            },
+            onDismiss = { monitors = null },
+        )
+    }
+
     val covers = rememberGameCovers(api, games)
 
     if (confirmClose) {
@@ -121,6 +144,19 @@ fun GamesScreen(app: PandaApp) {
             } ?: "Toca uno para abrirlo en el PC",
         )
         Spacer(Modifier.height(8.dp))
+        if (consola && running == null) {
+            Button(
+                onClick = {
+                    val current = api ?: return@Button
+                    scope.launch {
+                        monitors = runCatching { current.screens().outputs }.getOrDefault(emptyList())
+                    }
+                },
+                enabled = !exec.busy,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Modo consola") }
+            Spacer(Modifier.height(12.dp))
+        }
         running?.let { r ->
             // Un juego que no es de Steam figura en curso con su id corto.
             val game = games?.firstOrNull { it.appid == r.appid || it.shortcutId == r.appid }
@@ -159,6 +195,42 @@ fun GamesScreen(app: PandaApp) {
         }
         ActionResultBanner(exec)
     }
+}
+
+@Composable
+private fun MonitorPickerDialog(
+    outputs: List<NiriOutput>,
+    onPick: (NiriOutput) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                "¿En qué monitor?",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (outputs.isEmpty()) "No se pudo leer la lista de monitores del PC."
+                    else "Se cierra el escritorio con todo lo que tengas abierto.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                outputs.forEach { o ->
+                    OutlinedButton(onClick = { onPick(o) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("${o.label.ifBlank { o.name }} · ${o.name}")
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    )
 }
 
 /** El juego en curso: su carátula en chico, el nombre y el botón de cerrar. */

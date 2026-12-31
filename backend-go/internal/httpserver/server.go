@@ -166,6 +166,8 @@ type API struct {
 	DockerAction          func(cfg *config.Map, name, action string) string
 	SteamRunning          func(cfg *config.Map) *pyjson.Obj
 	SteamClose            func(cfg *config.Map) string
+	ConsolaEstado         func() *pyjson.Obj
+	ConsolaActivar        func(cfg *config.Map, output string) string
 	PowerInhibit          func(on bool) string
 	PowerInhibitState     func() bool
 	CaffeineSet           func(on bool, minutes *int) string

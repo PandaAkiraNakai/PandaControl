@@ -259,6 +259,9 @@ data class ClipboardResponse(
 data class NiriOutput(val name: String, val label: String, val on: Boolean)
 
 @Serializable
+data class ConsolaEstado(val available: Boolean = false)
+
+@Serializable
 data class ScreensResponse(
     val outputs: List<NiriOutput>,
     val error: String? = null,
